@@ -1,0 +1,32 @@
+MapForge {{VERSION}} - portable
+==========================
+
+Run MapForge.exe. No install needed, nothing else to copy.
+App data is stored in "MapForge_data" next to the exe (when the folder is writable).
+
+First launch: Windows SmartScreen may say "Windows protected your PC" because the
+exe isn't digitally signed. Click "More info" > "Run anyway".
+
+Requires Microsoft Edge WebView2 Runtime (already included in Windows 11 and updated
+Windows 10). If the app doesn't open, install it from:
+https://developer.microsoft.com/microsoft-edge/webview2/
+
+How to use
+- Open the base texture (PNG, JPG, TGA, BMP) and, optionally, the model (OBJ). You can also drop files
+  on the window. Without a model the maps are previewed on a sphere, cube or plane.
+- Tick "Seamless" for tiling textures so the maps wrap at the edges.
+- Pick the Unity material: URP Lit, Built-in Standard, HDRP Lit, or Separate maps.
+- Adjust the sliders on the right. Double-click a slider to reset it.
+  Height: fine / medium / large detail and "Remove lighting" for textures with baked light.
+  Normal: strength (OpenGL, as Unity expects). AO: radius and strength.
+  Roughness: base value, how brightness changes it, rougher cavities.
+  Metallic: click "Pick metal color" (or press P) and click metal areas on the texture or the model.
+- The tabs above the 2D view show each map. "Selected map" shows it on the model too.
+- Export (Ctrl+E) writes PNG files next to the texture by default, with suffixes such as _Normal,
+  _MetallicSmoothness, _MaskMap, _Occlusion and _Height (16-bit).
+
+Unity import settings
+- _Normal: Texture Type = Normal map.
+- Every other map except the albedo: untick sRGB (Color Texture).
+- URP Lit / Standard: _MetallicSmoothness goes in Metallic Map, Smoothness Source = Metallic Alpha.
+- HDRP Lit: _MaskMap goes in Mask Map (R metallic, G AO, B detail mask, A smoothness).
