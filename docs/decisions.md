@@ -45,3 +45,10 @@ One generic command instead of one per format, same raw-body IPC as HueGroups.
 **D-010 · 2026-12-20 · The app also runs in a plain browser**
 `IS_TAURI` false → file inputs, downloads (height as 8-bit there) and a `window.__mapforge` test hook.
 Used to check the UI headless with Playwright; not a shipped feature.
+
+**D-011 · 2026-12-20 · Releases publish themselves on merge to main**
+User's request: releases must be automatic. On every push to `main` the workflow reads the version from
+`tauri.conf.json`; if `gh release view vX.Y.Z` finds no release, `softprops/action-gh-release` creates the tag
+on that commit and publishes the zip. So "bump version + merge" is the whole release, and merges without a
+bump only build. Pushing a tag by hand still works. Rejected: releasing on every merge with an auto-incremented
+version (versions would drift from Cargo.toml / the manifest), and tags pushed from Claude sessions (refused there).
