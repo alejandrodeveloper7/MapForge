@@ -1,0 +1,27 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "MapForge",
+  "version": "0.1.0",
+  "identifier": "com.mapforge.app",
+  "build": {
+    "frontendDist": "../src"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": false,
+    "publisher": "alejandrodeveloper7",
+    "copyright": "Copyright (c) 2026 alejandrodeveloper7",
+    "shortDescription": "Unity PBR maps from a base texture",
+    "longDescription": "MapForge generates normal, height, ambient occlusion, roughness/smoothness and metallic maps from a base texture, previews them on a 3D model and exports them packed for Unity URP, HDRP or the Standard shader.",
+    "icon": [
+      "icons/icon.ico",
+      "icons/icon.png"
+    ]
+  }
+}

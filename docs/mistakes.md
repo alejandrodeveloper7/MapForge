@@ -1,0 +1,18 @@
+# Mistakes already made (do not repeat)
+
+**M-001 · Normalising each height band to unit RMS amplified noise**
+The first height version scaled every band to the same RMS so the sliders felt equal. On smooth or small
+images the fine band is only quantisation noise, and scaling it up filled the height with grain; the preview
+and the export also stopped matching. Fixed by one shared normalisation for all bands plus fixed gains (D-005).
+
+**M-002 · Comparing a downscaled pixel with the top-left source pixel**
+The "preview = export" test compared preview pixel (x, y) with source pixel (4x, 4y) and failed by a phase
+shift. A box-downscaled pixel stands for the whole 4×4 block: compare with the block average.
+
+**M-003 · Gray maps shown through the lit pipeline look wrong**
+A map shown with `MeshBasicMaterial` as a linear texture gets sRGB-encoded and tone-mapped on output, so it
+looks brighter than the file. Single-map views use an sRGB texture and `toneMapped: false`.
+
+## Inherited from HueGroups (same stack)
+- Build with MSVC on CI so `WebView2Loader.dll` is linked statically (HueGroups M-003).
+- FileDescription is only set by the rcedit step in CI; tauri-build ignores it (HueGroups M-005).

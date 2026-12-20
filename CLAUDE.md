@@ -1,0 +1,39 @@
+# MapForge – working rules
+
+Portable Windows 11 desktop app (Tauri 2 + vanilla JS + vendored three.js) that generates Unity PBR maps
+(normal, height, AO, roughness/smoothness, metallic) from a base texture and previews them on a 3D model.
+
+## Before touching code
+1. Read `docs/progress.md` (current state, next steps).
+2. Read `docs/catalog.md` before creating **any** function, module, dependency or UI pattern.
+   If something similar exists, reuse or extend it. Do not duplicate.
+3. Skim `docs/mistakes.md` so known errors are not repeated.
+4. For structural changes, read `docs/architecture.md` and the relevant entries in `docs/decisions.md`.
+
+## After every change (same commit)
+- `docs/progress.md`: update state, done items, next steps.
+- `docs/catalog.md`: add / change / remove every module, export, command, dependency or reusable helper you touched.
+- `docs/decisions.md`: add an entry for any non-obvious choice (what, why, alternatives rejected).
+- `docs/mistakes.md`: add any bug or wrong approach worth not repeating, with the fix.
+- `docs/architecture.md`: update if layers, data flow or file layout changed.
+
+## Checks and releases
+- Run `npm test` (Node 22, no install) before every commit. CI runs it too.
+- UI changes: check them in a plain browser (the app runs without Tauri, see `IS_TAURI` in app.js).
+- Release: bump the version (see below), merge to `main`, push tag `vX.Y.Z`. GitHub Actions builds on Windows
+  and publishes `MapForge-X.Y.Z-portable-win64.zip`. Never hand-build release zips.
+
+## Code rules
+- `src/engine.js` is pure: no DOM, no Tauri, no globals. Only RGBA buffers in, maps out.
+  Anything about map generation or Unity channel packing lives there. Sizes are fractions of the image (D-004).
+- `src/worker.js` only runs the engine off the UI thread. No logic of its own beyond message plumbing.
+- `src/viewer3d.js` owns three.js / WebGL. No app state, no engine math.
+- `src/app.js` owns UI state (`S`) and DOM. It calls the engine (via the worker) and the viewer, never re-implements them.
+- Rust (`src-tauri/src/main.rs`) only does what the webview cannot: file I/O, image decode/encode,
+  native window setup. Keep commands small and generic.
+- No new runtime dependency without a decision entry. The only JS dependency is three.js, vendored in
+  `src/vendor/three/` unmodified (D-002). Never load anything from a CDN.
+- UI text in English. Dark theme only; colors come from the CSS variables in `src/styles.css`.
+- Unity conventions: normal maps are OpenGL (green up); smoothness = 1 − roughness; mask channels in `OUTPUTS` / `packOutput`.
+- Bump the version in `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, the root package in `src-tauri/Cargo.lock`
+  and the `assemblyIdentity` in `src-tauri/windows-app-manifest.xml` together (CI fails if the first two differ).

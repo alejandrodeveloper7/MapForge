@@ -1,0 +1,47 @@
+# Decisions
+
+Format: **ID · date · title** – decision, why, alternatives rejected. Never delete; mark superseded.
+
+**D-001 · 2026-12-20 · Same stack as HueGroups: Tauri 2 + plain ES modules**
+Small portable exe using the system WebView2, and the CI release, exe metadata, manifest, portable data dir
+and docs harness are reused as they are. Electron (100+ MB) and .NET (60–80 MB, no free 3D preview) rejected.
+
+**D-002 · 2026-12-20 · three.js r187, vendored, as the only JS dependency**
+Needed for the 3D preview: OBJ loading (FBX next), orbit camera, a PBR material close to Unity Lit, an
+environment for reflections. Writing those by hand is weeks of work for a worse result. Vendored unmodified
+in `src/vendor/three/` with its MIT license and an import map, so no npm install, bundler or CDN is needed
+and the exe works offline. Only the three addons in use are copied. Updating = copy the new files.
+Babylon.js rejected (bigger, less common loaders setup); a custom WebGL renderer rejected (no FBX).
+
+**D-003 · 2026-12-20 · Map generation on the CPU in a Web Worker, not in shaders**
+The engine stays pure JS, testable in Node, and identical for preview and export. A 1K preview takes
+~80–600 ms per change in a worker (only changed stages rerun, see `MapGenerator`), which keeps the UI fluid.
+GPU shaders would be faster but untestable in CI and would need a second implementation for 16-bit export.
+
+**D-004 · 2026-12-20 · Every size is a fraction of the image's longest side**
+Blur radii (`SCALES`, AO radius, smooth) and the normal strength scale with resolution, so the downscaled
+preview and the full-size export look the same. Tested in "preview and export look alike".
+
+**D-005 · 2026-12-20 · Height = band-pass layers of luminance + removable low frequencies**
+Three difference-of-Gaussian bands (fine / medium / large) and the remainder. The remainder is mostly baked
+lighting, so "Remove lighting" scales it down. All bands share one normalisation (M-001). Final range by the
+1 % / 99 % quantiles so one outlier does not flatten the map.
+
+**D-006 · 2026-12-20 · Metallic by picked colors (OKLab distance), brush later**
+User's choice for v1. Same OKLab math as HueGroups. A per-color cache keeps 4K masks fast.
+
+**D-007 · 2026-12-20 · Unity packing and conventions**
+URP Lit and Built-in Standard: `_MetallicSmoothness` (RGB metallic, A smoothness; Source = Metallic Alpha),
+`_Occlusion`, `_Normal`, `_Height`. HDRP Lit: `_MaskMap` (R metallic, G AO, B detail mask = 1, A smoothness).
+Normals in OpenGL convention (green up) like Unity, with a DirectX flip for other engines. Height is 16-bit
+gray PNG (8-bit causes stepping in parallax). Default pipeline URP (user's choice).
+
+**D-008 · 2026-12-20 · OBJ first, FBX in the next iteration**
+User's choice. The loader code is isolated in `viewer3d.js` (`loadOBJ`), so FBX is one more addon and method.
+
+**D-009 · 2026-12-20 · `save_png` takes an `x-format` header (rgba8 / gray16)**
+One generic command instead of one per format, same raw-body IPC as HueGroups.
+
+**D-010 · 2026-12-20 · The app also runs in a plain browser**
+`IS_TAURI` false → file inputs, downloads (height as 8-bit there) and a `window.__mapforge` test hook.
+Used to check the UI headless with Playwright; not a shipped feature.

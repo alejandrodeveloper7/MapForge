@@ -1,0 +1,55 @@
+# Architecture
+
+```
+MapForge.exe (Rust, Tauri 2)           WebView2 window (src/)
+┌─────────────────────────┐   IPC     ┌───────────────────────────────────────────────┐
+│ main.rs                 │◄─────────►│ app.js     UI state S, DOM, 2D view, export   │
+│  load_image  (decode)   │  invoke   │   │ postMessage            │ calls            │
+│  save_png  rgba8/gray16 │           │   ▼                        ▼                  │
+│  read_text / write_text │           │ worker.js              viewer3d.js            │
+│  file_exists            │           │   │ imports              three.js (vendored)  │
+│  dialog plugin          │           │   ▼                      OBJ, orbit, PBR      │
+│  portable data dir      │           │ engine.js  pure map engine                    │
+└─────────────────────────┘           └───────────────────────────────────────────────┘
+```
+
+## Layers
+| Layer | File | Responsibility | Must not |
+|---|---|---|---|
+| Native shell | `src-tauri/src/main.rs` | Window, file I/O, image decode / PNG encode (8 and 16 bit), dialogs, portable data dir | Contain map logic |
+| Engine | `src/engine.js` | Luminance, blur, height, normal, AO, metal mask, roughness, metallic, Unity packing, settings | Touch DOM, Tauri, WebGL or globals |
+| Worker | `src/worker.js` | Runs the engine off the UI thread: preview generator + export at full size | Hold logic beyond message plumbing |
+| 3D viewer | `src/viewer3d.js` | three.js scene, textures, OBJ, camera, light, UV picking | Know about app state or compute maps |
+| App / UI | `src/app.js` | State `S`, sliders, tabs, 2D view, picking, loading, export, presets | Re-implement engine or viewer code |
+| Markup / style | `src/index.html`, `src/styles.css` | Layout, import map for three, dark theme via CSS variables | Inline colors outside variables |
+
+## Data flow
+1. **Load texture**: path → `invoke('load_image')` → `[w u32][h u32][rgba…]`. Browser: `createImageBitmap`.
+   `S.albedo = {rgba, w, h, name, path}`.
+2. **To the worker**: `{type:'albedo'}` with the full RGBA and `previewSize`. The worker keeps the full image
+   for export and builds a `MapGenerator` on a box-downscaled copy; replies `albedoReady`.
+3. **Preview**: each slider change (rAF-batched, one request in flight, latest wins) sends `{type:'preview', settings}`.
+   `MapGenerator.update` reruns only stages whose settings changed (height → normal / AO, mask → roughness / metallic)
+   and the worker returns display buffers for the changed maps plus a packed ORM texture (R AO, G rough, B metal).
+4. **Show**: the viewer gets albedo / normal / ORM textures (`MeshStandardMaterial`) or a single map (unlit);
+   the 2D view draws the selected tab's buffer.
+5. **Pick metal**: click on the 2D view (canvas → UV) or the 3D view (raycast → UV) → 3×3 average of the
+   full-size albedo → `S.settings.metal.picks`.
+6. **Export**: `{type:'export', settings, pipeline}` → the worker builds a new generator at full size and
+   `packOutput` for each output of `PIPELINES[pipeline]` → `invoke('save_png', raw, {headers: x-path, x-format})`.
+
+## State (`S` in app.js)
+`settings` (see `DEFAULTS` in engine.js), `pipeline`, `albedo`, `preview {w, h, albedo, height, normal, ao,
+rough, smooth, metal, orm}`, `tab`, `view3d` ('lit' | 'map'), `previewSize`, `picking`, `modelName`,
+`view {zoom, x, y, fit}` (2D view), `exportFolder`.
+
+## File layout
+```
+src/            index.html, styles.css, app.js, worker.js, viewer3d.js, engine.js
+src/vendor/three/  three.module.js, three.core.js, LICENSE, addons/ (OBJLoader, OrbitControls, RoomEnvironment)
+src-tauri/      Cargo.toml, Cargo.lock, build.rs, tauri.conf.json, windows-app-manifest.xml, capabilities/, icons/, src/main.rs
+tests/          engine.test.mjs (procedural textures, no fixtures)
+packaging/      README.txt (goes into the zip)
+scripts/        cross-windows-gnu.toml (emergency local cross build, see HueGroups D-012)
+.github/workflows/build-release.yml
+```
