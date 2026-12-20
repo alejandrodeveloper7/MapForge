@@ -1,0 +1,39 @@
+# Progress
+
+_Last updated: 2026-12-20 · Version: 0.1.0 (first build, not released yet)_
+
+## State
+v0.1.0 is written and checked in a headless browser (Chromium + SwiftShader, no Tauri): texture and OBJ
+loading, live preview of every map, metal picking, preset buttons and the export pipeline in the worker.
+The Windows build runs in CI on the pull request. Not yet tried by the user on Windows.
+
+## Done (v0.1.0)
+- Open a base texture (PNG, JPG, TGA, BMP) and an OBJ model (one material, v1 scope); drag & drop both.
+- Preview on the model or on a sphere / cube / plane, with light angle, environment strength and tiling.
+- Maps from the albedo, all live with sliders (preview at 512 / 1K / 2K in a Web Worker):
+  - Height: fine / medium / large bands, "Remove lighting", smooth, contrast, invert.
+  - Normal: strength, flip green (DirectX). OpenGL by default, as Unity expects.
+  - AO: cavities from the height, radius, strength.
+  - Roughness: base, brightness → smoothness, rougher cavities. Smoothness = 1 − roughness.
+  - Metallic: base metallic + metal mask by picked colors (click on the texture or the model), tolerance,
+    edge softness, metal amount, metal roughness.
+- Seamless option (wrapped edges) for tiling textures.
+- Unity packing: URP Lit and Built-in Standard (_Normal, _MetallicSmoothness, _Occlusion, _Height 16-bit),
+  HDRP Lit (_Normal, _MaskMap, _Height), Separate maps. Import hints shown in the app and the README.
+- Export to a folder (default: the texture's folder), with name stem (albedo suffixes stripped), skip or overwrite.
+- Save / load presets (JSON). Reset per section, reset all, double-click a slider to reset it.
+- 14 engine tests (node:test). CI builds the portable zip on Windows with exe metadata and manifest.
+
+## Known limitations
+- Maps come from the albedo only. Textures with strong baked lighting need "Remove lighting"; flat
+  textures give flat maps.
+- The preview approximates Unity's lighting (three.js MeshStandardMaterial, room environment), it is not identical.
+- Height is not shown as displacement in 3D (only through the normal map).
+- One material per model.
+
+## Next steps
+1. User test on Windows with real Store / GPT textures; tune the defaults from that feedback.
+2. FBX import (three.js FBXLoader is in the same package, add it to `src/vendor/three/addons/`).
+3. v2: AO baked from the model's geometry (ray casting in UV space).
+4. v2: write Unity `.meta` files (import settings) and / or a `.mat` for the chosen pipeline.
+5. Brush to paint the metal mask by hand (decided later by the user).

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MapForge</title>
+<link rel="stylesheet" href="styles.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
+</head>
+<body>
+<header class="toolbar">
+  <div class="brand"><span class="logo"></span>MapForge</div>
+  <div class="tb-group">
+    <button id="btnModel" title="Open a 3D model (OBJ)"><i class="ic ic-cube"></i>Open model</button>
+    <button id="btnTexture" title="Open the base texture (Ctrl+O)"><i class="ic ic-image"></i>Open texture</button>
+    <button id="btnExport" class="primary" title="Export maps (Ctrl+E)" disabled><i class="ic ic-export"></i>Export</button>
+  </div>
+  <div class="spacer"></div>
+  <div class="tb-group">
+    <button id="btnLoadPreset" title="Load saved slider settings"><i class="ic ic-open"></i>Load preset</button>
+    <button id="btnSavePreset" title="Save the current slider settings"><i class="ic ic-save"></i>Save preset</button>
+    <button id="btnResetAll" title="Reset every slider">Reset all</button>
+  </div>
+</header>
+
+<main class="layout">
+  <aside class="panel left">
+    <div class="panel-head"><span>Source</span></div>
+    <div class="scroll">
+      <div class="card">
+        <div class="card-title">Texture</div>
+        <div class="tex-info" id="texInfo">
+          <canvas id="texThumb" width="56" height="56"></canvas>
+          <div class="txt"><div class="nm" id="texName">No texture</div><div class="sz" id="texSize">PNG, JPG, TGA, BMP</div></div>
+        </div>
+        <label class="check"><input type="checkbox" id="chkSeamless"> Seamless (tiling texture)</label>
+      </div>
+      <div class="card">
+        <div class="card-title">Preview on</div>
+        <div class="seg wide" id="shapeSeg">
+          <button data-shape="model" disabled title="Open a model first">Model</button>
+          <button data-shape="sphere" class="on">Sphere</button>
+          <button data-shape="cube">Cube</button>
+          <button data-shape="plane">Plane</button>
+        </div>
+        <div class="sz" id="modelInfo">No model loaded</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Unity material</div>
+        <div class="seg wide vertical" id="pipeSeg"></div>
+        <ul class="outputs" id="outList"></ul>
+      </div>
+      <div class="card">
+        <div class="card-title">Scene</div>
+        <div class="srow"><span class="lab">Light angle</span><input type="range" id="slLight" min="-180" max="180" step="1" value="-40"><span class="val" id="vLight">-40°</span></div>
+        <div class="srow"><span class="lab">Environment</span><input type="range" id="slEnv" min="0" max="2" step="0.05" value="0.6"><span class="val" id="vEnv">0.60</span></div>
+        <div class="srow"><span class="lab">Tiling</span><input type="range" id="slTile" min="1" max="4" step="1" value="1"><span class="val" id="vTile">1×</span></div>
+        <div class="srow"><span class="lab">Preview size</span>
+          <div class="seg" id="resSeg"><button data-res="512">512</button><button data-res="1024" class="on">1K</button><button data-res="2048">2K</button></div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <section class="center">
+    <div class="pane pane3d" id="pane3d">
+      <canvas id="view3d"></canvas>
+      <div class="overlay tl">
+        <div class="seg" id="view3dSeg" title="What the 3D view shows">
+          <button data-v="lit" class="on">Lit</button>
+          <button data-v="map" title="Show the map selected on the right, unlit">Selected map</button>
+        </div>
+        <button class="icon" id="btnCam" title="Reset camera"><i class="ic ic-fit"></i></button>
+      </div>
+      <div class="badge" id="badge3d"></div>
+    </div>
+    <div class="pane pane2d" id="pane2d">
+      <div class="tabs" id="mapTabs"></div>
+      <div class="view2d" id="view2dWrap">
+        <canvas id="view2d"></canvas>
+        <div class="empty" id="empty">
+          <div class="drop-card" id="dropCard">
+            <div class="drop-icon"></div>
+            <h2>Drop a texture or a model</h2>
+            <p>or <a href="#" id="emptyBrowse">browse for the base texture</a></p>
+            <p class="small">Textures: PNG, JPG, TGA, BMP · Models: OBJ</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="drop-overlay" id="dropOverlay"><div>Drop to open</div></div>
+  </section>
+
+  <aside class="panel right">
+    <div class="panel-head"><span>Maps</span><span class="busy" id="busy" hidden>Updating…</span></div>
+    <div class="scroll" id="sliders"></div>
+  </aside>
+</main>
+
+<footer class="status"><span id="statusL">Open a base texture to start.</span><span id="statusR"></span></footer>
+
+<div class="modal-back" id="exportModal" hidden>
+  <div class="modal">
+    <h3>Export maps</h3>
+    <div class="field"><label>Folder</label><div class="inline"><input id="exFolder" spellcheck="false"><button id="exPick">Browse</button></div></div>
+    <div class="field"><label>Name</label><input id="exName" spellcheck="false"></div>
+    <div class="field"><label>Files</label><ul class="outputs files" id="exFiles"></ul></div>
+    <div class="field check"><label><input type="checkbox" id="exOverwrite"> Overwrite existing files</label></div>
+    <div class="modal-foot"><span class="small" id="exNote"></span><div class="spacer"></div><button id="exCancel">Cancel</button><button id="exGo" class="primary">Export</button></div>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+<input type="file" id="fileTexture" accept=".png,.jpg,.jpeg,.tga,.bmp" hidden>
+<input type="file" id="fileModel" accept=".obj" hidden>
+<input type="file" id="filePreset" accept=".json" hidden>
+<script type="module" src="app.js"></script>
+</body>
+</html>

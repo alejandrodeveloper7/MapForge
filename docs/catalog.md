@@ -1,0 +1,76 @@
+# Catalog – what exists (check here before creating anything)
+
+Keep this in sync with the code. If you add, rename or remove something listed here, update it in
+the same commit.
+
+## Dependencies
+| Name | Version | Where | Why |
+|---|---|---|---|
+| tauri | 2 (`custom-protocol`) | Rust | Window + WebView2 + IPC |
+| tauri-build | 2 | Rust build | Codegen, Windows resources (version info, manifest) |
+| tauri-plugin-dialog | 2 | Rust + `T.dialog` in JS | Native open / save / folder dialogs |
+| image | 0.25 (png, jpeg, bmp, tga, gif) | Rust | Decode input, encode PNG (RGBA8 and Gray16) |
+| serde, serde_json | 1 | Rust | Command args |
+| three.js | r187, vendored | `src/vendor/three/` | 3D preview (D-002). Addons: `OBJLoader`, `OrbitControls`, `RoomEnvironment` |
+| rcedit | v2.0.0 | CI only | Sets FileDescription etc. on the exe |
+
+Supported inputs: textures `png jpg jpeg tga bmp` (`TEX_EXTS` in app.js), models `obj` (`MODEL_EXTS`).
+
+## Rust commands (`src-tauri/src/main.rs`)
+| Command | Signature | Notes |
+|---|---|---|
+| `load_image` | `(path) → binary [w u32 LE][h u32 LE][rgba…]` | Any supported format → RGBA8 |
+| `save_png` | raw body `[w][h][pixels…]`, headers `x-path` (URI-encoded), `x-format` `rgba8` \| `gray16` | gray16 = u16 LE per pixel. Creates parent dirs |
+| `read_text` / `write_text` | `(path) → String` / `(path, text)` | OBJ files, presets |
+| `file_exists` | `(path) → bool` | Export skip-existing |
+| helper `percent_decode` | `&str → String` | For the `x-path` header |
+| helper `portable_data_dir` | `→ Option<PathBuf>` | `MapForge_data/` beside exe if writable |
+
+## Engine (`src/engine.js`) – pure, reusable
+| Export | Purpose |
+|---|---|
+| `rgbToOklab(r,g,b)`, `rgbToHex` | Color helpers (same math as HueGroups) |
+| `luminance(rgba,w,h)` | Perceptual lightness 0–1 (cube root of linear luminance) |
+| `downscale(rgba,w,h,maxSide)` | Box-filter downscale → `{data,w,h}` (same buffer if already small) |
+| `blur(f,w,h,sigma,wrap)` | Gaussian via 3 box passes, O(n); `wrap` = tileable |
+| `quantile(f,q)` | Histogram quantile |
+| `SCALES` | Height band sizes as fractions of the longest side (D-004) |
+| `heightFromLuma(lum,w,h,p,wrap)` | Height 0–1 (D-005) |
+| `normalFromHeight(h,w,h,p,wrap)` | RGBA8 tangent normal, OpenGL, resolution-independent strength |
+| `aoFromHeight(h,w,h,p,wrap)` | AO 0–1 from cavities at two scales |
+| `metalMask(rgba,w,h,p)` | 0–1 mask by OKLab distance to `p.picks` |
+| `roughnessMap(lum,ao,mask,n,p,metal)` / `metallicMap(mask,n,metal)` | Final roughness / metallic |
+| `DEFAULTS`, `withDefaults(partial)` | Settings shape and safe merge (presets, junk dropped) |
+| `class MapGenerator` | `update(settings) → {height, normal, ao, mask, rough, metal, changed}` with a stage cache |
+| `PIPELINES` | Unity material → list of outputs |
+| `OUTPUTS` | Output → `suffix`, `format`, import `hint` |
+| `packOutput(id,maps)` | → `{format, data}` for export |
+| `packORM(maps)` | R AO, G roughness, B metallic (3D preview texture) |
+| `grayToRGBA(f,invert)`, `grayTo16(f)` | Display / export conversions |
+| `stem(path)`, `baseName(path)` | File stem; stem without `_Albedo`, `_BaseColor`, `_Diffuse`… |
+
+## Worker (`src/worker.js`)
+Messages in: `albedo {rgba,w,h,previewSize}`, `preview {settings}`, `export {settings,pipeline}`.
+Out: `albedoReady {w,h,rgba|null}`, `preview {w,h,changed[], height?, normal?, ao?, rough?, smooth?, metal?, orm?}`,
+`export {w,h,files[{id,format,data}]}`, `error {message}`.
+
+## 3D viewer (`src/viewer3d.js`)
+`createViewer(canvas, {background})` → `loadOBJ(text) → {meshes, hasUV}`, `setShape('model'|'sphere'|'cube'|'plane'|'cylinder')`,
+`setAlbedo`, `setNormal(rgba,w,h,isDirectX)`, `setORM`, `setSingle`, `setView('lit'|'albedo'|other)`, `setRepeat`,
+`setLight(azimuth, elevation)`, `setEnvironment(intensity)`, `resetCamera`, `pick(clientX, clientY) → {u,v}|null`.
+Internal `makeTexture(rgba,w,h,srgb)` flips rows (image top-down → texture v up); `fitCamera` frames the object for any aspect.
+
+## App (`src/app.js`) – reusable helpers
+| Name | Purpose |
+|---|---|
+| `$`, `IS_TAURI`, `ext`, `sep`, `dirOf` | DOM / path helpers |
+| `MAPS` | 2D tabs |
+| `SECTIONS` | Declarative slider / checkbox definitions; `buildSliders` renders them, `syncControls` refreshes |
+| `segment(id, attr, onPick)` | Segmented button group behaviour |
+| `requestPreview` / `sendAlbedo` | Worker requests (one in flight, latest wins) |
+| `readRGBA(src)` | Path (Tauri) or File (browser) → `{w,h,rgba}` |
+| `openTexture`, `openModel`, `routeOpen` | Loading by extension (FBX shows a "coming soon" message) |
+| `uvAt2d`, `addPick`, `setPicking` | Metal picking |
+| `outputLines(list, name)` | Renders the output file list with Unity hints (sidebar and export dialog) |
+| `rawBody(w,h,data)` | `[w][h][bytes]` body for `save_png` |
+| `toast`, `status` | Messages |
