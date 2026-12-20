@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 2026-12-20 · Version: 0.1.0 (first build, not released yet)_
+_Last updated: 2026-12-20 · Version: 0.1.0 (released automatically by CI on merge, D-011)_
 
 ## State
 v0.1.0 is written and checked in a headless browser (Chromium + SwiftShader, no Tauri): texture and OBJ
@@ -23,6 +23,7 @@ The Windows build runs in CI on the pull request. Not yet tried by the user on W
 - Export to a folder (default: the texture's folder), with name stem (albedo suffixes stripped), skip or overwrite.
 - Save / load presets (JSON). Reset per section, reset all, double-click a slider to reset it.
 - 14 engine tests (node:test). CI builds the portable zip on Windows with exe metadata and manifest.
+- Automatic releases: merging to `main` with a new version creates the tag and the GitHub Release (D-011).
 
 ## Known limitations
 - Maps come from the albedo only. Textures with strong baked lighting need "Remove lighting"; flat

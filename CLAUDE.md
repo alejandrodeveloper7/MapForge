@@ -20,8 +20,9 @@ Portable Windows 11 desktop app (Tauri 2 + vanilla JS + vendored three.js) that 
 ## Checks and releases
 - Run `npm test` (Node 22, no install) before every commit. CI runs it too.
 - UI changes: check them in a plain browser (the app runs without Tauri, see `IS_TAURI` in app.js).
-- Release: bump the version (see below), merge to `main`, push tag `vX.Y.Z`. GitHub Actions builds on Windows
-  and publishes `MapForge-X.Y.Z-portable-win64.zip`. Never hand-build release zips.
+- Release: bump the version (see below) and merge to `main`. GitHub Actions builds on Windows and, when no
+  release `vX.Y.Z` exists yet, creates the tag and publishes `MapForge-X.Y.Z-portable-win64.zip` (D-011).
+  A merge without a version bump builds but publishes nothing. Never hand-build release zips.
 
 ## Code rules
 - `src/engine.js` is pure: no DOM, no Tauri, no globals. Only RGBA buffers in, maps out.

@@ -13,6 +13,10 @@ shift. A box-downscaled pixel stands for the whole 4×4 block: compare with the 
 A map shown with `MeshBasicMaterial` as a linear texture gets sRGB-encoded and tone-mapped on output, so it
 looks brighter than the file. Single-map views use an sRGB texture and `toneMapped: false`.
 
+**M-004 · Release depended on pushing a tag**
+The first workflow (copied from HueGroups) only published on a pushed `vX.Y.Z` tag, but Claude sessions cannot
+push tags (HTTP 403), so v0.1.0 was merged and never released. Fixed by D-011: CI creates the tag itself.
+
 ## Inherited from HueGroups (same stack)
 - Build with MSVC on CI so `WebView2Loader.dll` is linked statically (HueGroups M-003).
 - FileDescription is only set by the rcedit step in CI; tauri-build ignores it (HueGroups M-005).
