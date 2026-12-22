@@ -63,8 +63,6 @@ a { color: var(--accent); }
 .drop-icon { width: 54px; height: 54px; margin: 0 auto; border-radius: 14px; background: linear-gradient(135deg, var(--map-normal) 0 50%, var(--map-height) 50% 100%); opacity: .9; }
 .drop-overlay { position: absolute; inset: 10px; border: 2px dashed var(--accent); border-radius: 14px; background: rgba(125,140,255,.08); display: none; align-items: center; justify-content: center; font-size: 18px; font-weight: 600; color: #c9d0ff; pointer-events: none; }
 .drop-overlay.show { display: flex; }
-.badge { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); background: rgba(20,21,26,.85); border: 1px solid var(--line2); padding: 4px 12px; border-radius: 14px; font-size: 12px; display: none; }
-.badge.show { display: block; }
 
 input[type=range] { min-width: 0; flex: 1; -webkit-appearance: none; appearance: none; background: transparent; height: 20px; padding: 0; border: 0; }
 input[type=range]::-webkit-slider-runnable-track { height: 4px; background: #343846; border-radius: 2px; }
@@ -90,6 +88,8 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px;
 .ic-cube { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 0 15 4v8l-7 4-7-4V4zm0 2.3L3.3 5 8 7.7 12.7 5zM2.5 6.3v5l4.75 2.7v-5zm11 0-4.75 2.7v5l4.75-2.7z'/%3E%3C/svg%3E"); }
 .ic-image { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1 2h14v12H1zm2 2v6.5L6 7l3 3 2-2 2 2V4zm8 1.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z'/%3E%3C/svg%3E"); }
 .ic-pick { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M12.5 1 15 3.5l-2.6 2.6 1 1-1.4 1.4-1-1L4.5 14H2v-2.5l6.5-6.5-1-1L8.9 2.6l1 1z'/%3E%3C/svg%3E"); }
+.ic-brush { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M14.2 1.1a1 1 0 0 1 .7 1.6L9.6 9.4 6.6 6.4l6.7-5.2a1 1 0 0 1 .9-.1zM5.8 7.4l2.8 2.8c-.3 2.4-2.3 4.3-5.1 4.3H1.2c.9-.8 1.1-1.6 1.2-2.7.2-2.3 1.4-4.2 3.4-4.4z'/%3E%3C/svg%3E"); }
+.ic-erase { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M9.6 1.6a1.4 1.4 0 0 1 2 0l3 3a1.4 1.4 0 0 1 0 2L8.2 13H15v1.5H5.4L1.4 10.5a1.4 1.4 0 0 1 0-2zM5.2 7.4 2.8 9.5l3.2 3.2h.2l2.1-2.2z'/%3E%3C/svg%3E"); }
 
 .panel.left { width: 270px; border-right: 1px solid var(--line); }
 .panel.right { width: 330px; border-left: 1px solid var(--line); }
@@ -133,11 +133,17 @@ label.check input { height: auto; margin: 0; accent-color: var(--accent2); }
 .view2d { flex: 1; position: relative; overflow: hidden; }
 #view2d { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; }
 #view2d.drag { cursor: grabbing; }
-.badge { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); background: rgba(20,21,26,.85); border: 1px solid var(--line2); padding: 4px 12px; border-radius: 14px; font-size: 12px; display: none; z-index: 2; }
-.badge.show { display: block; }
 .busy { color: var(--accent); text-transform: none; letter-spacing: 0; font-weight: 500; }
 
 .picks { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.picks-box { display: flex; flex-direction: column; gap: 8px; }
+.tools { display: flex; gap: 5px; }
+.tools button { flex: 1; padding: 0 6px; gap: 5px; justify-content: center; }
+.tool-hint { font-size: 11.5px; color: #c9d0ff; background: rgba(125,140,255,.1); border: 1px solid rgba(125,140,255,.35); border-radius: 6px; padding: 6px 8px; line-height: 1.35; }
+.strokes { display: flex; align-items: center; gap: 6px; color: var(--dim); font-size: 12px; }
+.strokes span { flex: 1; }
+.strokes button { height: 22px; padding: 0 8px; font-size: 11px; }
+#view2d.brush { cursor: none; }
 .pick { width: 30px; height: 24px; border-radius: 5px; border: 1px solid #555b6c; position: relative; cursor: pointer; padding: 0; }
 .pick:hover::after { content: '×'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; background: rgba(0,0,0,.45); border-radius: 4px; font-size: 15px; }
 button.on-toggle { background: #2f3445; border-color: var(--accent); color: #fff; }
