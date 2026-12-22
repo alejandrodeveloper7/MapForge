@@ -58,6 +58,11 @@ The Windows build runs in CI on the pull request. Not yet tried by the user on W
 - Presets save and load the selected material's settings only.
 
 ## Next steps
+Feedback for the next phase (user, 2026-12-22):
+- Metal picking hint looks broken: the "Click metal areas · Esc to stop" badge stretches over the whole 3D view
+  as a tall translucent panel. Cause: `.badge` is defined twice in styles.css (top:12px at line 66 and
+  bottom:12px at line 136), so both apply and it spans top to bottom. Fix: one rule, and show the hint as a small
+  note next to (or under) the "Pick metal" button saying to click on the model or the texture.
 1. User check in Unity: URP material and metas import correctly (then Standard / HDRP if used).
 2. Try more real Store FBX files with several materials.
 3. v2: AO baked from the model's geometry (ray casting in UV space).
