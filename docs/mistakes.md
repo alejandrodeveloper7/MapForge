@@ -24,6 +24,11 @@ showed with one material. `[hidden]` is now `display: none !important`.
 **M-006 · FBXLoader's fallback material is named `__DEFAULT`**
 Shown as a material called "__DEFAULT". Names starting with `__` are displayed as "Default".
 
+**M-007 · The same CSS class defined twice in styles.css**
+`.badge` had a rule with `top: 12px` and a later one with `bottom: 12px`; both applied, so the picking badge
+stretched over the whole 3D view. Search styles.css (and the catalog's UI patterns) before adding a class. The
+badge is gone: tool instructions now sit under the tool buttons.
+
 ## Inherited from HueGroups (same stack)
 - Build with MSVC on CI so `WebView2Loader.dll` is linked statically (HueGroups M-003).
 - FileDescription is only set by the rcedit step in CI; tauri-build ignores it (HueGroups M-005).

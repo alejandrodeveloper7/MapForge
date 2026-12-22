@@ -31,6 +31,44 @@ const SHAPES = {
   cylinder: () => new THREE.CylinderGeometry(0.9, 0.9, 1.8, 96, 1),
 };
 
+// ---------- model AO bake (GPU) ----------
+// For many directions around the model: render a depth map from that direction, then draw the meshes of one
+// material in UV space and test each texel's world position against it. Additive blending sums, per texel,
+// cosine-weighted visibility (R), weight (G) and sample count (A). Occluders farther than `reach` count less.
+const BAKE_VS = `
+varying vec3 vPos; varying vec3 vNrm;
+void main() {
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vPos = wp.xyz; vNrm = normalize(mat3(modelMatrix) * normal);
+  gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0);
+}`;
+const BAKE_FS = `
+uniform sampler2D depthMap; uniform mat4 shadowVP; uniform vec3 dir; uniform float range; uniform float reach; uniform float texel;
+varying vec3 vPos; varying vec3 vNrm;
+void main() {
+  vec3 n = normalize(vNrm);
+  float c = dot(n, dir), w = max(c, 0.0);
+  float bias = texel * (1.5 + 3.0 * sqrt(max(0.0, 1.0 - w * w)) / max(w, 0.15));
+  vec4 sc = shadowVP * vec4(vPos + n * texel, 1.0);
+  vec3 p = sc.xyz / sc.w * 0.5 + 0.5;
+  float occ = 0.0;
+  if (w > 0.0 && p.x > 0.0 && p.x < 1.0 && p.y > 0.0 && p.y < 1.0) {
+    float delta = (p.z - texture2D(depthMap, p.xy).x) * range;
+    if (delta > bias) occ = 1.0 - smoothstep(reach * 0.5, reach, delta);
+  }
+  gl_FragColor = vec4(w * (1.0 - occ), w, 0.0, 1.0);
+}`;
+
+/** Evenly spread unit directions on a sphere (Fibonacci). */
+function sphereDirs(n) {
+  const out = [], ga = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < n; i++) {
+    const y = 1 - ((i + 0.5) / n) * 2, r = Math.sqrt(1 - y * y), a = i * ga;
+    out.push(new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r));
+  }
+  return out;
+}
+
 export function createViewer(canvas, { background = '#0e0f13' } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -217,7 +255,6 @@ export function createViewer(canvas, { background = '#0e0f13' } = {}) {
     setLight,
     setEnvironment(intensity) { scene.environmentIntensity = intensity; request(); },
     resetCamera() { userMoved = false; fitCamera(); request(); },
-    /** Texture UV (0–1, v down like image rows) under a canvas point, or null. */
     /** Texture UV (0–1, v down like image rows) and material slot under a canvas point, or null. */
     pick(clientX, clientY) {
       const r = canvas.getBoundingClientRect();
@@ -230,6 +267,76 @@ export function createViewer(canvas, { background = '#0e0f13' } = {}) {
       const ids = hit.object.userData.slotIds || [active];
       const slotId = ids[(hit.face && hit.face.materialIndex) || 0] || ids[0];
       return { u: fr(hit.uv.x * repeat), v: 1 - fr(hit.uv.y * repeat), slot: slotId };
+    },
+    /** Turn camera orbiting on or off (off while a brush stroke is drawn on the model). */
+    setOrbit(on) { controls.enabled = !!on; },
+    /**
+     * Bake ambient occlusion from the loaded model's geometry for one material slot, at w × h texels.
+     * reach: how far occluders count, as a fraction of the model's size. Returns {data: Float32Array (AO 0–1,
+     * rows top-down like images), cover: Uint8Array (1 where a UV triangle covers the texel), w, h} or null
+     * when there is no model. Overlapping UVs get the average of the parts that share them.
+     */
+    bakeAO(slotId, w, h, { reach = 0.25, dirs = 256, depthSize = 2048 } = {}) {
+      if (!model) return null;
+      if (!renderer.extensions.has('EXT_color_buffer_float')) throw new Error('This graphics card cannot bake AO (no float render targets).');
+      model.updateMatrixWorld(true);
+      const sphere = new THREE.Box3().setFromObject(model).getBoundingSphere(new THREE.Sphere());
+      const R = sphere.radius || 1, C = sphere.center;
+      const depthRT = new THREE.WebGLRenderTarget(depthSize, depthSize, { depthTexture: new THREE.DepthTexture(depthSize, depthSize) });
+      const acc = new THREE.WebGLRenderTarget(w, h, { type: THREE.FloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false });
+      const depthMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false });
+      const hidden = new THREE.MeshBasicMaterial({ visible: false });
+      const uvMat = new THREE.ShaderMaterial({
+        vertexShader: BAKE_VS, fragmentShader: BAKE_FS, side: THREE.DoubleSide, depthTest: false, depthWrite: false,
+        blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation,
+        uniforms: {
+          depthMap: { value: depthRT.depthTexture }, shadowVP: { value: new THREE.Matrix4() }, dir: { value: new THREE.Vector3() },
+          range: { value: 3 * R }, reach: { value: Math.max(1e-3, reach * 2 * R) }, texel: { value: (2 * R) / depthSize },
+        },
+      });
+      const depthScene = new THREE.Scene(), uvScene = new THREE.Scene();
+      const copy = (o, mat) => { const m = new THREE.Mesh(o.geometry, mat); m.matrixAutoUpdate = false; m.matrix.copy(o.matrixWorld); m.frustumCulled = false; return m; };
+      let any = false;
+      model.traverse((o) => {
+        if (!o.isMesh) return;
+        depthScene.add(copy(o, depthMat));
+        const ids = o.userData.slotIds || [DEFAULT_SLOT];
+        if (!ids.includes(slotId)) return;
+        any = true;
+        uvScene.add(copy(o, o.userData.multi ? ids.map((id) => (id === slotId ? uvMat : hidden)) : uvMat));
+      });
+      const cam = new THREE.OrthographicCamera(-R, R, R, -R, 0.5 * R, 3.5 * R);
+      const prev = { target: renderer.getRenderTarget(), autoClear: renderer.autoClear, color: renderer.getClearColor(new THREE.Color()), alpha: renderer.getClearAlpha() };
+      const out = { data: new Float32Array(w * h).fill(1), cover: new Uint8Array(w * h), w, h };
+      try {
+        renderer.setClearColor(0x000000, 0);
+        renderer.setRenderTarget(acc); renderer.clear();
+        if (any) {
+          renderer.autoClear = false;
+          for (const d of sphereDirs(dirs)) {
+            cam.position.copy(C).addScaledVector(d, 2 * R);
+            cam.up.set(Math.abs(d.y) > 0.99 ? 1 : 0, Math.abs(d.y) > 0.99 ? 0 : 1, 0);
+            cam.lookAt(C); cam.updateMatrixWorld(true);
+            uvMat.uniforms.shadowVP.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+            uvMat.uniforms.dir.value.copy(d);
+            renderer.setRenderTarget(depthRT); renderer.clear();
+            renderer.render(depthScene, cam);
+            renderer.setRenderTarget(acc);
+            renderer.render(uvScene, cam);
+          }
+          const px = new Float32Array(w * h * 4);
+          renderer.readRenderTargetPixels(acc, 0, 0, w, h, px);
+          for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+            const i = ((h - 1 - y) * w + x) * 4, o = y * w + x; // GL rows go up, image rows go down
+            if (px[i + 3] > 0) { out.cover[o] = 1; out.data[o] = px[i + 1] > 0 ? px[i] / px[i + 1] : 1; }
+          }
+        }
+      } finally {
+        renderer.setRenderTarget(prev.target); renderer.autoClear = prev.autoClear; renderer.setClearColor(prev.color, prev.alpha);
+        depthRT.depthTexture.dispose(); depthRT.dispose(); acc.dispose(); depthMat.dispose(); hidden.dispose(); uvMat.dispose();
+        request();
+      }
+      return out;
     },
     render: request,
   };

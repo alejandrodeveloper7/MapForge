@@ -87,3 +87,18 @@ User's request after the "Smoothness Source" mix-up. Plain text written by the a
   export folder. We never write next to an albedo outside the export folder (the user's source files).
 Rejected: a Unity editor script / package (needs installing in every project) and copying the albedo into the
 export folder (duplicates large files).
+
+**D-016 · 2026-12-22 · Metal brush strokes stored as UV points in the settings**
+Strokes are `{m: paint|erase, r: radius (fraction of the longest side), p: [u, v, …]}` in `settings.metal.strokes`
+and rasterised by the engine (`paintStrokes`) after the color mask, in order. Same idea as D-004: the preview and
+the 4K export paint the same thing, presets keep them, the worker needs no bitmap. The app fills gaps between
+points (a third of the radius apart); on the model it joins points only when close in UV space.
+Rejected: a painted bitmap per slot (tied to one resolution, big to send to the worker on every move).
+
+**D-017 · 2026-12-22 · Model AO baked on the GPU in the viewer, mixed in by the engine**
+The viewer owns WebGL, so `viewer.bakeAO` renders, for 256 directions, a depth map of the whole model and then
+the slot's meshes in UV space (vertex position = UV), testing each texel against it; additive float blending
+sums cosine-weighted visibility. Occluders beyond "reach" fade out so a big model does not go dark everywhere.
+The worker pads seams (`dilate`) and the engine multiplies it into AO (`combineAO`), resampled to any size.
+Rejected: CPU ray casting in the worker (needs a BVH, seconds to minutes on Store models) and three.js
+addons (no AO baker ships with three.js). Needs float render targets (EXT_color_buffer_float), which WebView2 has.
