@@ -18,9 +18,11 @@ How to use
 - Pick the Unity material: URP Lit, Built-in Standard, HDRP Lit, or Separate maps.
 - Adjust the sliders on the right. Double-click a slider to reset it.
   Height: fine / medium / large detail and "Remove lighting" for textures with baked light.
-  Normal: strength (OpenGL, as Unity expects). AO: radius and strength.
+  Normal: strength (OpenGL, as Unity expects). AO: radius and strength; with a model, "From model" adds
+  shadows baked from the model's shape and "Model reach" sets how far parts shadow each other.
   Roughness: base value, how brightness changes it, rougher cavities.
-  Metallic: click "Pick metal color" (or press P) and click metal areas on the texture or the model.
+  Metallic: "Pick color" (P) and click metal parts; "Paint" (B) / "Erase" (E) and drag on the texture or the
+  model to fix the mask by hand. Ctrl+Z undoes a stroke, Esc stops the tool.
 - The tabs above the 2D view show each map. "Selected map" shows it on the model too.
 - Export (Ctrl+E) writes PNG files next to the texture by default, with suffixes such as _Normal,
   _MetallicSmoothness, _MaskMap, _Occlusion and _Height (16-bit).

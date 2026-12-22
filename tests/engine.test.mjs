@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   blur, downscale, luminance, heightFromLuma, normalFromHeight, aoFromHeight, metalMask, quantile,
   MapGenerator, DEFAULTS, withDefaults, PIPELINES, OUTPUTS, packOutput, packORM, baseName, stem, rgbToOklab,
-  matchSlot, exportNames,
+  matchSlot, exportNames, paintStrokes, dilate, resampleGray, combineAO,
 } from '../src/engine.js';
 
 /** Gray RGBA image from a function f(x, y) → 0–255. */
@@ -195,4 +195,76 @@ test('slots: textures go to the slot with the matching name, else the first empt
 test('slots: export names clash → slot name added', () => {
   assert.deepEqual(exportNames([{ name: 'A', texture: 'Rock_Albedo.png' }, { name: 'B', texture: 'Moss.png' }]), ['Rock', 'Moss']);
   assert.deepEqual(exportNames([{ name: 'Body', texture: 'atlas.png' }, { name: 'Trim 2', texture: 'x/atlas.png' }]), ['atlas_Body', 'atlas_Trim_2']);
+});
+
+test('brush: paint fills a disc, erase wins when later, radius is relative to the image', () => {
+  for (const S of [64, 256]) {
+    const m = paintStrokes(new Float32Array(S * S), S, S, [{ m: 1, r: 0.1, p: [0.5, 0.5] }]);
+    const at = (u, v) => m[Math.floor(v * S) * S + Math.floor(u * S)];
+    assert.equal(at(0.5, 0.5), 1);
+    assert.ok(at(0.56, 0.5) > 0.9, 'inside');
+    assert.equal(at(0.7, 0.5), 0, 'outside');
+  }
+  const S = 64, full = new Float32Array(S * S).fill(1);
+  paintStrokes(full, S, S, [{ m: 0, r: 0.1, p: [0.5, 0.5] }]);
+  assert.equal(full[32 * S + 32], 0);
+  assert.equal(full[0], 1);
+  const both = paintStrokes(new Float32Array(S * S), S, S, [{ m: 1, r: 0.3, p: [0.5, 0.5] }, { m: 0, r: 0.05, p: [0.5, 0.5] }]);
+  assert.equal(both[32 * S + 32], 0, 'erase after paint');
+  assert.equal(both[32 * S + 40], 1, 'paint around it stays');
+});
+
+test('brush: wraps across edges only for tiling textures', () => {
+  const S = 64;
+  const a = paintStrokes(new Float32Array(S * S), S, S, [{ m: 1, r: 0.05, p: [0, 0.5] }], false);
+  const b = paintStrokes(new Float32Array(S * S), S, S, [{ m: 1, r: 0.05, p: [0, 0.5] }], true);
+  assert.equal(a[32 * S + S - 1], 0);
+  assert.ok(b[32 * S + S - 1] > 0.9);
+});
+
+test('generator: strokes paint the metal mask; color picks are not recomputed for a stroke', () => {
+  const w = 64, h = 64, g = new MapGenerator(img(w, h, () => 120), w, h);
+  const s = withDefaults();
+  let r = g.update(s);
+  assert.equal(r.metal[32 * w + 32], 0);
+  const color = g.maps.color;
+  s.metal.strokes.push({ m: 1, r: 0.1, p: [0.5, 0.5] });
+  r = g.update(s);
+  assert.equal(r.metal[32 * w + 32], 1);
+  assert.ok(r.changed.has('mask') && r.changed.has('metal') && !r.changed.has('height'));
+  assert.equal(g.maps.color, color, 'color mask cached');
+  assert.equal(r.metal[0], 0);
+});
+
+test('model AO: dilate fills seams, resample keeps values, combine multiplies by amount', () => {
+  const w = 8, h = 1, gray = new Float32Array([0.2, 0.2, 0, 0, 0, 0, 0, 0]), cover = new Uint8Array([1, 1, 0, 0, 0, 0, 0, 0]);
+  const d = dilate(gray, cover, w, h, 2);
+  assert.ok(Math.abs(d[2] - 0.2) < 1e-6 && Math.abs(d[3] - 0.2) < 1e-6, 'two texels deep');
+  assert.equal(d[7], 1, 'far holes are open');
+  const big = resampleGray({ data: new Float32Array(16).fill(0.25), w: 4, h: 4 }, 10, 6);
+  assert.equal(big.length, 60); assert.ok(big.every((v) => Math.abs(v - 0.25) < 1e-6));
+  const tex = new Float32Array([1, 0.5]), model = new Float32Array([0.5, 0.5]);
+  assert.deepEqual([...combineAO(tex, model, 2, 1)], [0.5, 0.25]);
+  assert.deepEqual([...combineAO(tex, model, 2, 0.5)], [0.75, 0.375]);
+  assert.equal(combineAO(tex, null, 2, 1), tex);
+});
+
+test('generator: model AO darkens AO only, not roughness, and resizes to the map', () => {
+  const w = 32, h = 32, g = new MapGenerator(img(w, h, () => 120), w, h);
+  const s = withDefaults(), before = g.update(s);
+  const ao0 = before.ao[0], rough0 = before.rough[0];
+  g.setModelAO({ data: new Float32Array(16 * 16).fill(0.5), w: 16, h: 16 });
+  const after = g.update(s);
+  assert.ok(after.changed.has('ao') && !after.changed.has('rough'));
+  assert.ok(Math.abs(after.ao[0] - ao0 * 0.5) < 1e-5);
+  assert.equal(after.rough[0], rough0);
+  s.ao.model = 0;
+  assert.ok(Math.abs(g.update(s).ao[0] - ao0) < 1e-6);
+});
+
+test('withDefaults keeps valid strokes and drops junk', () => {
+  const s = withDefaults({ metal: { strokes: [{ m: 0, r: 0.05, p: [0.1, 2, 0.3, 0.4] }, { r: 0, p: [1, 1] }, 'x', { m: 1, r: 0.1, p: [] }] } });
+  assert.equal(s.metal.strokes.length, 1);
+  assert.deepEqual(s.metal.strokes[0], { m: 0, r: 0.05, p: [0.1, 1, 0.3, 0.4] });
+  assert.deepEqual(withDefaults().metal.strokes, []);
 });
