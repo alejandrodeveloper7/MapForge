@@ -45,6 +45,10 @@ fn save_png(request: Request<'_>) -> Result<(), String> {
     std::fs::write(&path, buf.into_inner()).map_err(|e| format!("{}: {}", path, e))
 }
 
+/// Raw file bytes (binary models such as FBX).
+#[tauri::command]
+fn read_bytes(path: String) -> Result<Response, String> { std::fs::read(&path).map(|b| Response::new(b)).map_err(|e| format!("{}: {}", path, e)) }
+
 #[tauri::command]
 fn read_text(path: String) -> Result<String, String> { std::fs::read_to_string(&path).map_err(|e| format!("{}: {}", path, e)) }
 
@@ -82,7 +86,7 @@ fn portable_data_dir() -> Option<std::path::PathBuf> {
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![load_image, save_png, read_text, write_text, file_exists])
+        .invoke_handler(tauri::generate_handler![load_image, save_png, read_bytes, read_text, write_text, file_exists])
         .setup(|app| {
             let mut b = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("MapForge")

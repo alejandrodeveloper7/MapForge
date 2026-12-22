@@ -1,11 +1,16 @@
 # Progress
 
-_Last updated: 2026-12-20 · Version: 0.1.0 (released automatically by CI on merge, D-011)_
+_Last updated: 2026-12-22 · Version: 0.2.0 (FBX import; released automatically by CI on merge, D-011)_
 
 ## State
-v0.1.0 is written and checked in a headless browser (Chromium + SwiftShader, no Tauri): texture and OBJ
+v0.1.0 is released; v0.2.0 adds FBX. Both are checked in a headless browser (Chromium + SwiftShader, no Tauri): texture and OBJ
 loading, live preview of every map, metal picking, preset buttons and the export pipeline in the worker.
 The Windows build runs in CI on the pull request. Not yet tried by the user on Windows.
+
+## Done (v0.2.0)
+- FBX import (binary, zlib-compressed binary and ASCII), through three.js `FBXLoader`. The file's materials
+  and texture paths are ignored; centimetre-scale models are normalised like OBJ. Checked headless with
+  generated FBX cubes in all three encodings. Not yet tried on real Store / DCC exports.
 
 ## Done (v0.1.0)
 - Open a base texture (PNG, JPG, TGA, BMP) and an OBJ model (one material, v1 scope); drag & drop both.
@@ -34,7 +39,7 @@ The Windows build runs in CI on the pull request. Not yet tried by the user on W
 
 ## Next steps
 1. User test on Windows with real Store / GPT textures; tune the defaults from that feedback.
-2. FBX import (three.js FBXLoader is in the same package, add it to `src/vendor/three/addons/`).
+2. Try FBX files from the Asset Store (multi-material, skinned, embedded textures) and fix what breaks.
 3. v2: AO baked from the model's geometry (ray casting in UV space).
 4. v2: write Unity `.meta` files (import settings) and / or a `.mat` for the chosen pipeline.
 5. Brush to paint the metal mask by hand (decided later by the user).

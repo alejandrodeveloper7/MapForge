@@ -36,7 +36,7 @@ URP Lit and Built-in Standard: `_MetallicSmoothness` (RGB metallic, A smoothness
 Normals in OpenGL convention (green up) like Unity, with a DirectX flip for other engines. Height is 16-bit
 gray PNG (8-bit causes stepping in parallax). Default pipeline URP (user's choice).
 
-**D-008 · 2026-12-20 · OBJ first, FBX in the next iteration**
+**D-008 · 2026-12-20 · OBJ first, FBX in the next iteration** _(FBX added in 0.2.0, see D-012)_
 User's choice. The loader code is isolated in `viewer3d.js` (`loadOBJ`), so FBX is one more addon and method.
 
 **D-009 · 2026-12-20 · `save_png` takes an `x-format` header (rgba8 / gray16)**
@@ -52,3 +52,11 @@ User's request: releases must be automatic. On every push to `main` the workflow
 on that commit and publishes the zip. So "bump version + merge" is the whole release, and merges without a
 bump only build. Pushing a tag by hand still works. Rejected: releasing on every merge with an auto-incremented
 version (versions would drift from Cargo.toml / the manifest), and tags pushed from Claude sessions (refused there).
+
+**D-012 · 2026-12-22 · FBX through three.js FBXLoader, file bytes via `read_bytes`**
+Same vendored three.js r187; FBXLoader needs `libs/fflate.module.js` (zlib arrays, MIT) and `curves/NURBS*`.
+`src/vendor/three/addons/` now mirrors three's `examples/jsm` folders so the addons' relative imports work
+unmodified. The FBX's texture paths point to the artist's disk, so a `LoadingManager` URL modifier answers
+every texture request with a 1×1 PNG (no 404s, no errors); our material replaces theirs anyway.
+A generic Rust `read_bytes` command returns the file as binary IPC. Rejected: converting FBX in Rust
+(no mature crate; three's loader is the de-facto JS one) and asking users to convert to OBJ.

@@ -1,8 +1,9 @@
 // 3D preview: three.js scene with a PBR material close to Unity's Lit. Owns WebGL only, no app state.
 import * as THREE from 'three';
-import { OrbitControls } from './vendor/three/addons/OrbitControls.js';
-import { OBJLoader } from './vendor/three/addons/OBJLoader.js';
-import { RoomEnvironment } from './vendor/three/addons/RoomEnvironment.js';
+import { OrbitControls } from './vendor/three/addons/controls/OrbitControls.js';
+import { OBJLoader } from './vendor/three/addons/loaders/OBJLoader.js';
+import { FBXLoader } from './vendor/three/addons/loaders/FBXLoader.js';
+import { RoomEnvironment } from './vendor/three/addons/environments/RoomEnvironment.js';
 
 /** RGBA8 image (rows top-down) → DataTexture. Rows are flipped so v = 0 is the bottom, as in OBJ / Unity. */
 function makeTexture(rgba, w, h, srgb) {
@@ -18,6 +19,8 @@ function makeTexture(rgba, w, h, srgb) {
   t.needsUpdate = true;
   return t;
 }
+
+const EMPTY_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/58BAwAI/AL+hc2rNAAAAABJRU5ErkJggg==';
 
 const SHAPES = {
   sphere: () => new THREE.SphereGeometry(1, 160, 80),
@@ -120,30 +123,42 @@ export function createViewer(canvas, { background = '#0e0f13' } = {}) {
   function request() { dirty = true; if (!raf) raf = requestAnimationFrame(frame); }
   controls.addEventListener('change', request);
 
+  /** Centre a loaded object, scale it to a 2-unit box and show it. Shared by every model format. */
+  function useModel(g) {
+    let meshes = 0, hasUV = true;
+    g.traverse((o) => {
+      if (!o.isMesh) return;
+      meshes++;
+      if (!o.geometry.attributes.uv) hasUV = false;
+      if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
+      o.frustumCulled = false; // skinned meshes keep bind-pose bounds
+    });
+    if (!meshes) throw new Error('No meshes found in the file.');
+    g.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(g), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+    const k = 2 / (Math.max(size.x, size.y, size.z) || 1);
+    const wrap = new THREE.Group();
+    wrap.add(g);
+    wrap.scale.setScalar(k);
+    wrap.position.set(-c.x * k, -c.y * k, -c.z * k);
+    if (model) model.traverse((o) => o.geometry && o.geometry.dispose());
+    model = wrap;
+    shape = 'model';
+    rebuild();
+    return { meshes, hasUV };
+  }
+
   rebuild();
 
   return {
     /** Parse OBJ text. Returns {meshes, hasUV}. One material for every mesh (v1). */
-    loadOBJ(text) {
-      const g = new OBJLoader().parse(text);
-      let meshes = 0, hasUV = true;
-      g.traverse((o) => {
-        if (!o.isMesh) return;
-        meshes++;
-        if (!o.geometry.attributes.uv) hasUV = false;
-        if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
-      });
-      if (!meshes) throw new Error('No meshes found in the OBJ file.');
-      const box = new THREE.Box3().setFromObject(g), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
-      const k = 2 / (Math.max(size.x, size.y, size.z) || 1);
-      g.position.set(-c.x * k, -c.y * k, -c.z * k);
-      g.scale.setScalar(k);
-      const wrap = new THREE.Group(); wrap.add(g);
-      if (model) model.traverse((o) => o.geometry && o.geometry.dispose());
-      model = wrap;
-      shape = 'model';
-      rebuild();
-      return { meshes, hasUV };
+    loadOBJ(text) { return useModel(new OBJLoader().parse(text)); },
+    /** Parse an FBX file (binary or ASCII). Its own materials and textures are ignored. */
+    loadFBX(buffer) {
+      // The file's texture paths point to the artist's disk: answer every request with an empty image.
+      const manager = new THREE.LoadingManager();
+      manager.setURLModifier(() => EMPTY_PNG);
+      return useModel(new FBXLoader(manager).parse(buffer, ''));
     },
     setShape(s) { shape = s; rebuild(); },
     get hasModel() { return !!model; },
