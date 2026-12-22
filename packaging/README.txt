@@ -30,3 +30,10 @@ Unity import settings
 - Every other map except the albedo: untick sRGB (Color Texture).
 - URP Lit / Standard: _MetallicSmoothness goes in Metallic Map, Smoothness Source = Metallic Alpha.
 - HDRP Lit: _MaskMap goes in Mask Map (R metallic, G AO, B detail mask, A smoothness).
+
+Models with several materials
+- Each material of the model gets its own texture and sliders. Pick the material in the "Materials" list
+  (left) and open or drop its texture. Dropping several textures at once assigns each to the material whose
+  name it contains. "Copy settings to all" gives every material the current sliders.
+- Export writes the maps of every material that has a texture.
+- Drag the line between the 3D view and the texture view to resize them (double-click resets).

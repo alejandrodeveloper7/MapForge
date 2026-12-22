@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   blur, downscale, luminance, heightFromLuma, normalFromHeight, aoFromHeight, metalMask, quantile,
   MapGenerator, DEFAULTS, withDefaults, PIPELINES, OUTPUTS, packOutput, packORM, baseName, stem, rgbToOklab,
+  matchSlot, exportNames,
 } from '../src/engine.js';
 
 /** Gray RGBA image from a function f(x, y) → 0–255. */
@@ -181,4 +182,17 @@ test('names: albedo suffixes are stripped', () => {
   assert.equal(baseName('/x/crate_basecolor.tga'), 'crate');
   assert.equal(baseName('Barrel.jpg'), 'Barrel');
   assert.ok(Math.abs(rgbToOklab(255, 255, 255)[0] - 1) < 1e-3);
+});
+
+test('slots: textures go to the slot with the matching name, else the first empty one', () => {
+  const slots = [{ name: 'Body', hasTexture: false }, { name: 'Wheels', hasTexture: false }, { name: 'Glass_Mat', hasTexture: true }];
+  assert.equal(matchSlot('Truck_Wheels_Albedo.png', slots), 1);
+  assert.equal(matchSlot('C:\\x\\glass_mat_basecolor.tga', slots), 2);
+  assert.equal(matchSlot('random.png', slots), 0);
+  assert.equal(matchSlot('random.png', slots.map((s) => ({ ...s, hasTexture: true }))), -1);
+});
+
+test('slots: export names clash → slot name added', () => {
+  assert.deepEqual(exportNames([{ name: 'A', texture: 'Rock_Albedo.png' }, { name: 'B', texture: 'Moss.png' }]), ['Rock', 'Moss']);
+  assert.deepEqual(exportNames([{ name: 'Body', texture: 'atlas.png' }, { name: 'Trim 2', texture: 'x/atlas.png' }]), ['atlas_Body', 'atlas_Trim_2']);
 });
