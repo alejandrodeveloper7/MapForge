@@ -11,16 +11,17 @@ the same commit.
 | tauri-plugin-dialog | 2 | Rust + `T.dialog` in JS | Native open / save / folder dialogs |
 | image | 0.25 (png, jpeg, bmp, tga, gif) | Rust | Decode input, encode PNG (RGBA8 and Gray16) |
 | serde, serde_json | 1 | Rust | Command args |
-| three.js | r187, vendored | `src/vendor/three/` | 3D preview (D-002). Addons: `OBJLoader`, `OrbitControls`, `RoomEnvironment` |
+| three.js | r187, vendored | `src/vendor/three/` | 3D preview (D-002). Addons (folders mirror `examples/jsm`, D-012): `loaders/OBJLoader`, `loaders/FBXLoader`, `controls/OrbitControls`, `environments/RoomEnvironment`, `libs/fflate.module` (zlib, MIT), `curves/NURBSCurve`, `curves/NURBSUtils` |
 | rcedit | v2.0.0 | CI only | Sets FileDescription etc. on the exe |
 
-Supported inputs: textures `png jpg jpeg tga bmp` (`TEX_EXTS` in app.js), models `obj` (`MODEL_EXTS`).
+Supported inputs: textures `png jpg jpeg tga bmp` (`TEX_EXTS` in app.js), models `obj fbx` (`MODEL_EXTS`).
 
 ## Rust commands (`src-tauri/src/main.rs`)
 | Command | Signature | Notes |
 |---|---|---|
 | `load_image` | `(path) → binary [w u32 LE][h u32 LE][rgba…]` | Any supported format → RGBA8 |
 | `save_png` | raw body `[w][h][pixels…]`, headers `x-path` (URI-encoded), `x-format` `rgba8` \| `gray16` | gray16 = u16 LE per pixel. Creates parent dirs |
+| `read_bytes` | `(path) → binary file bytes` | FBX models |
 | `read_text` / `write_text` | `(path) → String` / `(path, text)` | OBJ files, presets |
 | `file_exists` | `(path) → bool` | Export skip-existing |
 | helper `percent_decode` | `&str → String` | For the `x-path` header |
@@ -55,10 +56,10 @@ Out: `albedoReady {w,h,rgba|null}`, `preview {w,h,changed[], height?, normal?, a
 `export {w,h,files[{id,format,data}]}`, `error {message}`.
 
 ## 3D viewer (`src/viewer3d.js`)
-`createViewer(canvas, {background})` → `loadOBJ(text) → {meshes, hasUV}`, `setShape('model'|'sphere'|'cube'|'plane'|'cylinder')`,
+`createViewer(canvas, {background})` → `loadOBJ(text)` / `loadFBX(arrayBuffer)` → `{meshes, hasUV}`, `setShape('model'|'sphere'|'cube'|'plane'|'cylinder')`,
 `setAlbedo`, `setNormal(rgba,w,h,isDirectX)`, `setORM`, `setSingle`, `setView('lit'|'albedo'|other)`, `setRepeat`,
 `setLight(azimuth, elevation)`, `setEnvironment(intensity)`, `resetCamera`, `pick(clientX, clientY) → {u,v}|null`.
-Internal `makeTexture(rgba,w,h,srgb)` flips rows (image top-down → texture v up); `fitCamera` frames the object for any aspect.
+Internal `useModel(object3d)` centres / scales any loaded model and shows it (reuse it for new formats); `EMPTY_PNG` answers FBX texture requests; `makeTexture(rgba,w,h,srgb)` flips rows (image top-down → texture v up); `fitCamera` frames the object for any aspect.
 
 ## App (`src/app.js`) – reusable helpers
 | Name | Purpose |
@@ -69,7 +70,8 @@ Internal `makeTexture(rgba,w,h,srgb)` flips rows (image top-down → texture v u
 | `segment(id, attr, onPick)` | Segmented button group behaviour |
 | `requestPreview` / `sendAlbedo` | Worker requests (one in flight, latest wins) |
 | `readRGBA(src)` | Path (Tauri) or File (browser) → `{w,h,rgba}` |
-| `openTexture`, `openModel`, `routeOpen` | Loading by extension (FBX shows a "coming soon" message) |
+| `toArrayBuffer(buf)` | Binary IPC answer → ArrayBuffer |
+| `openTexture`, `openModel`, `routeOpen` | Loading by extension (OBJ as text, FBX as bytes) |
 | `uvAt2d`, `addPick`, `setPicking` | Metal picking |
 | `outputLines(list, name)` | Renders the output file list with Unity hints (sidebar and export dialog) |
 | `rawBody(w,h,data)` | `[w][h][bytes]` body for `save_png` |
