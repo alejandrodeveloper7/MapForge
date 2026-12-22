@@ -20,6 +20,8 @@ function makeTexture(rgba, w, h, srgb) {
   return t;
 }
 
+/** Slot id used for primitive shapes and models with one material. */
+export const DEFAULT_SLOT = 'm0';
 const EMPTY_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/58BAwAI/AL+hc2rNAAAAABJRU5ErkJggg==';
 
 const SHAPES = {
@@ -58,12 +60,28 @@ export function createViewer(canvas, { background = '#0e0f13' } = {}) {
   const sun = new THREE.DirectionalLight(0xffffff, 2.2);
   scene.add(sun, sun.target);
 
-  const lit = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 1 });
-  const flat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
-  const tex = { albedo: null, normal: null, orm: null, single: null };
+  /**
+   * One material slot per material of the model (submesh). Each has its own lit and unlit material
+   * and its own textures. Primitive shapes show the active slot.
+   */
+  const slots = new Map();
+  function slot(id) {
+    let sl = slots.get(id);
+    if (!sl) {
+      sl = {
+        lit: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 1 }),
+        flat: new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),
+        tex: { albedo: null, normal: null, orm: null, single: null },
+        flipY: false,
+      };
+      slots.set(id, sl);
+      syncSlot(sl);
+    }
+    return sl;
+  }
   const root = new THREE.Group();
   scene.add(root);
-  let shape = 'sphere', model = null, view = 'lit', repeat = 1, flipY = false;
+  let shape = 'sphere', model = null, view = 'lit', repeat = 1, active = DEFAULT_SLOT;
   let raf = 0, dirty = true;
 
   function setLight(azimuthDeg, elevationDeg = 35) {
@@ -73,9 +91,13 @@ export function createViewer(canvas, { background = '#0e0f13' } = {}) {
   }
   setLight(-40);
 
+  const matOf = (id) => { const sl = slot(id); return view === 'lit' ? sl.lit : sl.flat; };
   function applyMaterial() {
-    const m = view === 'lit' ? lit : flat;
-    root.traverse((o) => { if (o.isMesh) o.material = m; });
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      const ids = o.userData.slotIds || [active];
+      o.material = o.userData.multi ? ids.map(matOf) : matOf(ids[0]);
+    });
     request();
   }
 
@@ -86,19 +108,24 @@ export function createViewer(canvas, { background = '#0e0f13' } = {}) {
     applyMaterial();
   }
 
-  function swap(key, t) {
-    if (tex[key]) tex[key].dispose();
-    tex[key] = t;
+  function swap(sl, key, t) {
+    if (sl.tex[key]) sl.tex[key].dispose();
+    sl.tex[key] = t;
     if (t) t.repeat.set(repeat, repeat);
+    syncSlot(sl);
   }
 
-  function syncMaterials() {
+  function syncSlot(sl) {
+    const { lit, flat, tex } = sl;
     lit.map = tex.albedo;
+    lit.color.set(tex.albedo ? 0xffffff : 0x9a9eab); // untextured slots stay neutral gray
     lit.normalMap = tex.normal;
-    lit.normalScale.set(1, flipY ? -1 : 1);
+    lit.normalScale.set(1, sl.flipY ? -1 : 1);
     lit.aoMap = lit.roughnessMap = lit.metalnessMap = tex.orm;
+    lit.roughness = tex.orm ? 1 : 0.6; lit.metalness = tex.orm ? 1 : 0;
     lit.needsUpdate = true;
     flat.map = view === 'albedo' ? tex.albedo : tex.single;
+    flat.color.set(flat.map ? 0xffffff : 0x3a3d48);
     flat.needsUpdate = true;
     request();
   }
@@ -126,8 +153,21 @@ export function createViewer(canvas, { background = '#0e0f13' } = {}) {
   /** Centre a loaded object, scale it to a 2-unit box and show it. Shared by every model format. */
   function useModel(g) {
     let meshes = 0, hasUV = true;
+    const found = new Map(); // material → slot id, by name so meshes that share a material share a slot
+    const order = [];
+    const idOf = (m, k) => {
+      // FBXLoader names its fallback material '__DEFAULT'; show it as 'Default'.
+      const raw = m && m.name && !/^__/.test(m.name) ? m.name : '';
+      const name = raw || (m && m.name ? 'Default' : `Material ${k + 1}`);
+      if (!found.has(name)) { found.set(name, 'm' + found.size); order.push({ id: found.get(name), name }); }
+      return found.get(name);
+    };
     g.traverse((o) => {
       if (!o.isMesh) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      o.userData.multi = Array.isArray(o.material);
+      o.userData.slotIds = mats.map((m, k) => idOf(m, found.size + k));
+      for (const m of mats) if (m && m.dispose) m.dispose();
       meshes++;
       if (!o.geometry.attributes.uv) hasUV = false;
       if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
@@ -145,7 +185,7 @@ export function createViewer(canvas, { background = '#0e0f13' } = {}) {
     model = wrap;
     shape = 'model';
     rebuild();
-    return { meshes, hasUV };
+    return { meshes, hasUV, slots: order };
   }
 
   rebuild();
@@ -162,18 +202,23 @@ export function createViewer(canvas, { background = '#0e0f13' } = {}) {
     },
     setShape(s) { shape = s; rebuild(); },
     get hasModel() { return !!model; },
-    setAlbedo(rgba, w, h) { swap('albedo', rgba ? makeTexture(rgba, w, h, true) : null); syncMaterials(); },
-    setNormal(rgba, w, h, isDirectX) { flipY = !!isDirectX; swap('normal', makeTexture(rgba, w, h, false)); syncMaterials(); },
-    setORM(rgba, w, h) { swap('orm', makeTexture(rgba, w, h, false)); syncMaterials(); },
+    /** Slot shown on primitive shapes. */
+    setActiveSlot(id) { active = id; if (shape !== 'model' || !model) applyMaterial(); },
+    /** Drop every slot's textures (new model or new set of slots). */
+    clearSlots() { for (const sl of slots.values()) { for (const k of Object.keys(sl.tex)) if (sl.tex[k]) sl.tex[k].dispose(); sl.lit.dispose(); sl.flat.dispose(); } slots.clear(); applyMaterial(); },
+    setAlbedo(id, rgba, w, h) { swap(slot(id), 'albedo', rgba ? makeTexture(rgba, w, h, true) : null); },
+    setNormal(id, rgba, w, h, isDirectX) { const sl = slot(id); sl.flipY = !!isDirectX; swap(sl, 'normal', rgba ? makeTexture(rgba, w, h, false) : null); },
+    setORM(id, rgba, w, h) { swap(slot(id), 'orm', rgba ? makeTexture(rgba, w, h, false) : null); },
     /** 'lit' = full material; 'albedo'; or any other name shows the gray map given to setSingle. */
-    setView(v) { view = v; syncMaterials(); applyMaterial(); },
+    setView(v) { view = v; for (const sl of slots.values()) syncSlot(sl); applyMaterial(); },
     /** Gray map shown unlit, exactly as stored in the file (sRGB in = sRGB out). */
-    setSingle(rgba, w, h) { swap('single', rgba ? makeTexture(rgba, w, h, true) : null); syncMaterials(); },
-    setRepeat(n) { repeat = n; for (const t of Object.values(tex)) if (t) t.repeat.set(n, n); request(); },
+    setSingle(id, rgba, w, h) { swap(slot(id), 'single', rgba ? makeTexture(rgba, w, h, true) : null); },
+    setRepeat(n) { repeat = n; for (const sl of slots.values()) for (const t of Object.values(sl.tex)) if (t) t.repeat.set(n, n); request(); },
     setLight,
     setEnvironment(intensity) { scene.environmentIntensity = intensity; request(); },
     resetCamera() { userMoved = false; fitCamera(); request(); },
     /** Texture UV (0–1, v down like image rows) under a canvas point, or null. */
+    /** Texture UV (0–1, v down like image rows) and material slot under a canvas point, or null. */
     pick(clientX, clientY) {
       const r = canvas.getBoundingClientRect();
       const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
@@ -182,7 +227,9 @@ export function createViewer(canvas, { background = '#0e0f13' } = {}) {
       const hit = ray.intersectObject(root, true).find((h) => h.uv);
       if (!hit) return null;
       const fr = (v) => v - Math.floor(v);
-      return { u: fr(hit.uv.x * repeat), v: 1 - fr(hit.uv.y * repeat) };
+      const ids = hit.object.userData.slotIds || [active];
+      const slotId = ids[(hit.face && hit.face.materialIndex) || 0] || ids[0];
+      return { u: fr(hit.uv.x * repeat), v: 1 - fr(hit.uv.y * repeat), slot: slotId };
     },
     render: request,
   };

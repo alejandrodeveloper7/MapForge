@@ -60,3 +60,16 @@ unmodified. The FBX's texture paths point to the artist's disk, so a `LoadingMan
 every texture request with a 1×1 PNG (no 404s, no errors); our material replaces theirs anyway.
 A generic Rust `read_bytes` command returns the file as binary IPC. Rejected: converting FBX in Rust
 (no mature crate; three's loader is the de-facto JS one) and asking users to convert to OBJ.
+
+**D-013 · 2026-12-22 · Material slots for models with several submeshes**
+User's request. A slot per distinct material name in the model (OBJ `usemtl`, FBX materials); meshes and
+geometry groups keep their material index and get our per-slot materials (`userData.slotIds`). Each slot has its
+own albedo, settings and preview, and the worker keeps one `MapGenerator` per slot. The app keeps `S.albedo /
+S.settings / S.preview` as getters on the active slot, so single-material code paths did not change.
+On a new model, slots with the same name keep their texture and settings; a lone previous slot hands its
+texture to the first new slot (texture opened before the model). Textures are matched to slots by name
+(`matchSlot`). Rejected: one texture for the whole model (wrong for multi-material Store assets) and one tab
+per material in the 2D view (the list + active slot is simpler and scales to many materials).
+
+**D-014 · 2026-12-22 · Splitter position in localStorage**
+The WebView's storage already lives in the portable `MapForge_data/` folder, so no file of ours is needed.

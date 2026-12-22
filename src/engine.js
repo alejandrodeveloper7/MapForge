@@ -363,3 +363,28 @@ export function stem(p) { const name = String(p).split(/[\\/]/).pop(); const i =
 
 /** Strip common albedo suffixes so "Rock_Albedo" exports as "Rock_Normal", not "Rock_Albedo_Normal". */
 export function baseName(p) { return stem(p).replace(/[_\- ](albedo|basecolor|base_color|basemap|diffuse|color|col|diff|d)$/i, ''); }
+
+// ---------- material slots (naming) ----------
+const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/**
+ * Which slot a texture belongs to, by name: a slot whose name is inside the texture name (or the
+ * other way round), else the first slot still without a texture, else -1.
+ * slots: [{name, hasTexture}].
+ */
+export function matchSlot(textureName, slots) {
+  const t = norm(baseName(textureName));
+  let best = -1, bestLen = 0;
+  slots.forEach((s, i) => {
+    const n = norm(s.name);
+    if (n.length > bestLen && t && n && (t.includes(n) || n.includes(t))) { best = i; bestLen = n.length; }
+  });
+  if (best >= 0) return best;
+  return slots.findIndex((s) => !s.hasTexture);
+}
+
+/** Export base names, one per slot: the texture's base name, plus the slot name when two would clash. */
+export function exportNames(slots) {
+  const base = slots.map((s) => baseName(s.texture));
+  return base.map((b, i) => (base.indexOf(b) !== base.lastIndexOf(b) ? `${b}_${String(slots[i].name).replace(/[^\w\-]+/g, '_')}` : b));
+}

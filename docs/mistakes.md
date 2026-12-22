@@ -17,6 +17,13 @@ looks brighter than the file. Single-map views use an sRGB texture and `toneMapp
 The first workflow (copied from HueGroups) only published on a pushed `vX.Y.Z` tag, but Claude sessions cannot
 push tags (HTTP 403), so v0.1.0 was merged and never released. Fixed by D-011: CI creates the tag itself.
 
+**M-005 · `[hidden]` lost against a class with `display`**
+`.card { display: flex }` beat `[hidden] { display: none }` (same specificity, later rule), so the Materials card
+showed with one material. `[hidden]` is now `display: none !important`.
+
+**M-006 · FBXLoader's fallback material is named `__DEFAULT`**
+Shown as a material called "__DEFAULT". Names starting with `__` are displayed as "Default".
+
 ## Inherited from HueGroups (same stack)
 - Build with MSVC on CI so `WebView2Loader.dll` is linked statically (HueGroups M-003).
 - FileDescription is only set by the rcedit step in CI; tauri-build ignores it (HueGroups M-005).
