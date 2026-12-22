@@ -11,7 +11,7 @@
 <header class="toolbar">
   <div class="brand"><span class="logo"></span>MapForge</div>
   <div class="tb-group">
-    <button id="btnModel" title="Open a 3D model (OBJ)"><i class="ic ic-cube"></i>Open model</button>
+    <button id="btnModel" title="Open a 3D model (OBJ, FBX)"><i class="ic ic-cube"></i>Open model</button>
     <button id="btnTexture" title="Open the base texture (Ctrl+O)"><i class="ic ic-image"></i>Open texture</button>
     <button id="btnExport" class="primary" title="Export maps (Ctrl+E)" disabled><i class="ic ic-export"></i>Export</button>
   </div>
@@ -83,7 +83,7 @@
             <div class="drop-icon"></div>
             <h2>Drop a texture or a model</h2>
             <p>or <a href="#" id="emptyBrowse">browse for the base texture</a></p>
-            <p class="small">Textures: PNG, JPG, TGA, BMP · Models: OBJ</p>
+            <p class="small">Textures: PNG, JPG, TGA, BMP · Models: OBJ, FBX</p>
           </div>
         </div>
       </div>
@@ -111,7 +111,7 @@
 </div>
 <div class="toast" id="toast" hidden></div>
 <input type="file" id="fileTexture" accept=".png,.jpg,.jpeg,.tga,.bmp" hidden>
-<input type="file" id="fileModel" accept=".obj" hidden>
+<input type="file" id="fileModel" accept=".obj,.fbx" hidden>
 <input type="file" id="filePreset" accept=".json" hidden>
 <script type="module" src="app.js"></script>
 </body>

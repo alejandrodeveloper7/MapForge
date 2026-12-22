@@ -1,6 +1,6 @@
 # MapForge
 
-Portable Windows desktop tool for Unity developers. Open a 3D model (OBJ) and its base texture, and
+Portable Windows desktop tool for Unity developers. Open a 3D model (OBJ or FBX) and its base texture, and
 MapForge generates the normal, height, ambient occlusion, roughness / smoothness and metallic maps.
 Tune each map with sliders while you see it on the model, then export the maps already packed for
 URP Lit, HDRP Lit or the Built-in Standard shader.
