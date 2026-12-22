@@ -19,6 +19,7 @@ MapForge.exe (Rust, Tauri 2)           WebView2 window (src/)
 |---|---|---|---|
 | Native shell | `src-tauri/src/main.rs` | Window, file I/O, image decode / PNG encode (8 and 16 bit), dialogs, portable data dir | Contain map logic |
 | Engine | `src/engine.js` | Luminance, blur, height, normal, AO, metal mask, roughness, metallic, Unity packing, settings | Touch DOM, Tauri, WebGL or globals |
+| Unity files | `src/unity.js` | `.meta` / `.mat` text for exported maps (D-015) | Touch DOM, Tauri or files |
 | Worker | `src/worker.js` | Runs the engine off the UI thread: preview generator + export at full size | Hold logic beyond message plumbing |
 | 3D viewer | `src/viewer3d.js` | three.js scene, textures, OBJ / FBX, camera, light, UV picking | Know about app state or compute maps |
 | App / UI | `src/app.js` | State `S`, sliders, tabs, 2D view, picking, loading, export, presets | Re-implement engine or viewer code |
@@ -40,6 +41,8 @@ Every step below runs per material slot; worker messages and viewer textures are
    full-size albedo → `S.settings.metal.picks`.
 6. **Export**: `{type:'export', settings, pipeline}` → the worker builds a new generator at full size and
    `packOutput` for each output of `PIPELINES[pipeline]` → `invoke('save_png', raw, {headers: x-path, x-format})`.
+7. **Unity files** (option): per map `textureMeta` (GUID reused from an existing .meta), then `materialYAML`
+   + `materialMeta` per slot, via `write_text`.
 
 ## State (`S` in app.js)
 `slots[] {id, name, albedo, settings, preview}` (one per model material, D-013), `active`; `S.albedo`, `S.settings`,
@@ -49,10 +52,10 @@ Also `pipeline`, `tab`, `view3d` ('lit' | 'map'), `previewSize`, `picking`, `mod
 
 ## File layout
 ```
-src/            index.html, styles.css, app.js, worker.js, viewer3d.js, engine.js
+src/            index.html, styles.css, app.js, worker.js, viewer3d.js, engine.js, unity.js
 src/vendor/three/  three.module.js, three.core.js, LICENSE, addons/{loaders,controls,environments,libs,curves}/ (mirrors examples/jsm)
 src-tauri/      Cargo.toml, Cargo.lock, build.rs, tauri.conf.json, windows-app-manifest.xml, capabilities/, icons/, src/main.rs
-tests/          engine.test.mjs (procedural textures, no fixtures)
+tests/          engine.test.mjs (procedural textures, no fixtures), unity.test.mjs
 packaging/      README.txt (goes into the zip)
 scripts/        cross-windows-gnu.toml (emergency local cross build, see HueGroups D-012)
 .github/workflows/build-release.yml
