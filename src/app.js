@@ -6,7 +6,7 @@ const T = window.__TAURI__;
 const IS_TAURI = !!(T && T.core);
 const $ = (id) => document.getElementById(id);
 const TEX_EXTS = ['png', 'jpg', 'jpeg', 'tga', 'bmp'];
-const MODEL_EXTS = ['obj'];
+const MODEL_EXTS = ['obj', 'fbx'];
 const ext = (p) => String(p).split('.').pop().toLowerCase();
 const sep = (p) => (p.includes('\\') ? '\\' : '/');
 const dirOf = (p) => { const i = Math.max(p.lastIndexOf('\\'), p.lastIndexOf('/')); return i > 0 ? p.slice(0, i) : ''; };
@@ -337,10 +337,12 @@ $('chkSeamless').onchange = (e) => { S.settings.seamless = e.target.checked; cha
 $('btnCam').onclick = () => viewer.resetCamera();
 
 // ---------- loading ----------
+/** Binary IPC answers arrive as an ArrayBuffer (or a number array in older runtimes). */
+function toArrayBuffer(buf) { return buf instanceof ArrayBuffer ? buf : new Uint8Array(buf).buffer; }
+
 async function readRGBA(src) {
   if (typeof src === 'string') {
-    const buf = await T.core.invoke('load_image', { path: src });
-    const ab = buf instanceof ArrayBuffer ? buf : new Uint8Array(buf).buffer, dv = new DataView(ab);
+    const ab = toArrayBuffer(await T.core.invoke('load_image', { path: src })), dv = new DataView(ab);
     const w = dv.getUint32(0, true), h = dv.getUint32(4, true);
     return { w, h, rgba: new Uint8ClampedArray(ab, 8, w * h * 4) };
   }
@@ -380,9 +382,13 @@ function drawThumb() {
 async function openModel(src) {
   try {
     const name = typeof src === 'string' ? src.split(/[\\/]/).pop() : src.name;
-    if (ext(name) === 'fbx') { toast('FBX support is coming in the next version. Export the model as OBJ for now.', true); return; }
-    const text = typeof src === 'string' ? await T.core.invoke('read_text', { path: src }) : await src.text();
-    const info = viewer.loadOBJ(text);
+    let info;
+    if (ext(name) === 'fbx') {
+      const buf = typeof src === 'string' ? toArrayBuffer(await T.core.invoke('read_bytes', { path: src })) : await src.arrayBuffer();
+      info = viewer.loadFBX(buf);
+    } else {
+      info = viewer.loadOBJ(typeof src === 'string' ? await T.core.invoke('read_text', { path: src }) : await src.text());
+    }
     S.modelName = name;
     const mb = $('shapeSeg').querySelector('[data-shape=model]');
     mb.disabled = false; mb.title = name;
@@ -395,7 +401,7 @@ async function openModel(src) {
 function routeOpen(src) {
   const e = ext(typeof src === 'string' ? src : src.name);
   if (TEX_EXTS.includes(e)) return openTexture(src);
-  if (MODEL_EXTS.includes(e) || e === 'fbx') return openModel(src);
+  if (MODEL_EXTS.includes(e)) return openModel(src);
   toast(`Unsupported file type: .${e}`, true);
 }
 

@@ -1,4 +1,4 @@
-// three.js r187 (MIT, see ../LICENSE). Vendored unmodified from the npm package; D-002.
+// three.js r187 (MIT, see ../../LICENSE). Vendored unmodified from the npm package; D-002.
 import {
 	BufferGeometry,
 	FileLoader,

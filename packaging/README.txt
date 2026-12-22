@@ -12,8 +12,8 @@ Windows 10). If the app doesn't open, install it from:
 https://developer.microsoft.com/microsoft-edge/webview2/
 
 How to use
-- Open the base texture (PNG, JPG, TGA, BMP) and, optionally, the model (OBJ). You can also drop files
-  on the window. Without a model the maps are previewed on a sphere, cube or plane.
+- Open the base texture (PNG, JPG, TGA, BMP) and, optionally, the model (OBJ or FBX). You can also drop files
+  on the window. The model's own materials and textures are ignored. Without a model the maps are previewed on a sphere, cube or plane.
 - Tick "Seamless" for tiling textures so the maps wrap at the edges.
 - Pick the Unity material: URP Lit, Built-in Standard, HDRP Lit, or Separate maps.
 - Adjust the sliders on the right. Double-click a slider to reset it.

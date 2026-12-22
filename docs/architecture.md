@@ -6,7 +6,8 @@ MapForge.exe (Rust, Tauri 2)           WebView2 window (src/)
 │ main.rs                 │◄─────────►│ app.js     UI state S, DOM, 2D view, export   │
 │  load_image  (decode)   │  invoke   │   │ postMessage            │ calls            │
 │  save_png  rgba8/gray16 │           │   ▼                        ▼                  │
-│  read_text / write_text │           │ worker.js              viewer3d.js            │
+│  read_bytes / read_text │
+│  write_text             │           │ worker.js              viewer3d.js            │
 │  file_exists            │           │   │ imports              three.js (vendored)  │
 │  dialog plugin          │           │   ▼                      OBJ, orbit, PBR      │
 │  portable data dir      │           │ engine.js  pure map engine                    │
@@ -19,7 +20,7 @@ MapForge.exe (Rust, Tauri 2)           WebView2 window (src/)
 | Native shell | `src-tauri/src/main.rs` | Window, file I/O, image decode / PNG encode (8 and 16 bit), dialogs, portable data dir | Contain map logic |
 | Engine | `src/engine.js` | Luminance, blur, height, normal, AO, metal mask, roughness, metallic, Unity packing, settings | Touch DOM, Tauri, WebGL or globals |
 | Worker | `src/worker.js` | Runs the engine off the UI thread: preview generator + export at full size | Hold logic beyond message plumbing |
-| 3D viewer | `src/viewer3d.js` | three.js scene, textures, OBJ, camera, light, UV picking | Know about app state or compute maps |
+| 3D viewer | `src/viewer3d.js` | three.js scene, textures, OBJ / FBX, camera, light, UV picking | Know about app state or compute maps |
 | App / UI | `src/app.js` | State `S`, sliders, tabs, 2D view, picking, loading, export, presets | Re-implement engine or viewer code |
 | Markup / style | `src/index.html`, `src/styles.css` | Layout, import map for three, dark theme via CSS variables | Inline colors outside variables |
 
@@ -46,7 +47,7 @@ rough, smooth, metal, orm}`, `tab`, `view3d` ('lit' | 'map'), `previewSize`, `pi
 ## File layout
 ```
 src/            index.html, styles.css, app.js, worker.js, viewer3d.js, engine.js
-src/vendor/three/  three.module.js, three.core.js, LICENSE, addons/ (OBJLoader, OrbitControls, RoomEnvironment)
+src/vendor/three/  three.module.js, three.core.js, LICENSE, addons/{loaders,controls,environments,libs,curves}/ (mirrors examples/jsm)
 src-tauri/      Cargo.toml, Cargo.lock, build.rs, tauri.conf.json, windows-app-manifest.xml, capabilities/, icons/, src/main.rs
 tests/          engine.test.mjs (procedural textures, no fixtures)
 packaging/      README.txt (goes into the zip)
