@@ -73,3 +73,17 @@ per material in the 2D view (the list + active slot is simpler and scales to man
 
 **D-014 · 2026-12-22 · Splitter position in localStorage**
 The WebView's storage already lives in the portable `MapForge_data/` folder, so no file of ours is needed.
+
+**D-015 · 2026-12-22 · Unity `.meta` files and a material written on export**
+User's request after the "Smoothness Source" mix-up. Plain text written by the app, no Unity needed:
+- Texture `.meta` (TextureImporter, serializedVersion 12) with only the fields that matter set on purpose;
+  Unity fills anything missing with its defaults. `maxTextureSize` = the texture's own size so 4K maps are not
+  cut to the 2048 default.
+- Material YAML referencing built-in shaders by their stable GUIDs (`SHADERS` in unity.js: URP Lit
+  `933532a4…`, HDRP Lit `6e4ae406…`, built-in Standard fileID 46), textures by GUID, and the keywords that
+  enable each map. No URP `AssetVersion` sub-asset: URP's material postprocessor adds it on import.
+- GUIDs of existing `.meta` files are reused, otherwise random (crypto.getRandomValues).
+- The albedo is only linked when Unity can resolve it: its own `.meta`, or one we write when it is in the
+  export folder. We never write next to an albedo outside the export folder (the user's source files).
+Rejected: a Unity editor script / package (needs installing in every project) and copying the albedo into the
+export folder (duplicates large files).

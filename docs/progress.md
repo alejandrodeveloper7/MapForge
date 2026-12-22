@@ -1,11 +1,21 @@
 # Progress
 
-_Last updated: 2026-12-22 · Version: 0.3.0 (submeshes, export spinner, splitter; released by CI on merge, D-011)_
+_Last updated: 2026-12-22 · Version: 0.4.0 (Unity .meta + material on export; released by CI on merge, D-011)_
 
 ## State
 v0.1.0 is released; v0.2.0 adds FBX. Both are checked in a headless browser (Chromium + SwiftShader, no Tauri): texture and OBJ
 loading, live preview of every map, metal picking, preset buttons and the export pipeline in the worker.
 The Windows build runs in CI on the pull request. Not yet tried by the user on Windows.
+
+## Done (v0.4.0)
+- Export option "Unity files (.meta + material)" (on by default, remembered). Every map gets a `.meta` with the
+  right import settings (Normal map type; sRGB off on data maps; alpha used where it holds smoothness; max size
+  = the texture's size). One material per textured slot: URP Lit, Standard or HDRP Lit (none for Separate maps),
+  with every map linked by GUID, Smoothness Source = Metallic Alpha and the map keywords on (D-015).
+- Existing `.meta` GUIDs are reused when overwriting, so materials that already use the files stay linked.
+- The albedo is linked through its own `.meta`; if it has none and sits in the export folder, one is written.
+  Otherwise the material's Base Map stays empty and the app says so.
+- Not yet checked inside Unity by the user (generated text checked by tests only).
 
 ## Done (v0.3.0)
 - Models with several submeshes / materials: one slot per material (by name). Each slot has its own texture,
@@ -48,7 +58,7 @@ The Windows build runs in CI on the pull request. Not yet tried by the user on W
 - Presets save and load the selected material's settings only.
 
 ## Next steps
-1. Try more real Store FBX files with several materials (user tests single-material Store FBX fine).
-2. v2: AO baked from the model's geometry (ray casting in UV space).
-3. v2: write Unity `.meta` files (import settings) and / or a `.mat` for the chosen pipeline.
+1. User check in Unity: URP material and metas import correctly (then Standard / HDRP if used).
+2. Try more real Store FBX files with several materials.
+3. v2: AO baked from the model's geometry (ray casting in UV space).
 4. Brush to paint the metal mask by hand (decided later by the user).
