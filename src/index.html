@@ -13,7 +13,7 @@
   <div class="tb-group">
     <button id="btnModel" title="Open a 3D model (OBJ, FBX)"><i class="ic ic-cube"></i>Open model</button>
     <button id="btnTexture" title="Open the base texture (Ctrl+O)"><i class="ic ic-image"></i>Open texture</button>
-    <button id="btnExport" class="primary" title="Export maps (Ctrl+E)" disabled><i class="ic ic-export"></i>Export</button>
+    <button id="btnExport" class="primary" title="Export maps (Ctrl+E)" disabled><i class="ic ic-export"></i><span class="spinner" aria-hidden="true"></span>Export</button>
   </div>
   <div class="spacer"></div>
   <div class="tb-group">
@@ -27,9 +27,14 @@
   <aside class="panel left">
     <div class="panel-head"><span>Source</span></div>
     <div class="scroll">
+      <div class="card" id="matCard" hidden>
+        <div class="card-title">Materials <span class="count" id="matCount">1</span></div>
+        <div class="mat-list" id="matList"></div>
+        <button id="btnCopyAll" title="Give every material the sliders of the selected one (their picked metal colors stay)">Copy settings to all</button>
+      </div>
       <div class="card">
-        <div class="card-title">Texture</div>
-        <div class="tex-info" id="texInfo">
+        <div class="card-title" id="texTitle">Texture</div>
+        <div class="tex-info" id="texInfo" title="Click to open a texture for this material">
           <canvas id="texThumb" width="56" height="56"></canvas>
           <div class="txt"><div class="nm" id="texName">No texture</div><div class="sz" id="texSize">PNG, JPG, TGA, BMP</div></div>
         </div>
@@ -74,6 +79,7 @@
       </div>
       <div class="badge" id="badge3d"></div>
     </div>
+    <div class="splitter" id="splitter" title="Drag to resize · double-click to reset"></div>
     <div class="pane pane2d" id="pane2d">
       <div class="tabs" id="mapTabs"></div>
       <div class="view2d" id="view2dWrap">
@@ -103,14 +109,13 @@
   <div class="modal">
     <h3>Export maps</h3>
     <div class="field"><label>Folder</label><div class="inline"><input id="exFolder" spellcheck="false"><button id="exPick">Browse</button></div></div>
-    <div class="field"><label>Name</label><input id="exName" spellcheck="false"></div>
-    <div class="field"><label>Files</label><ul class="outputs files" id="exFiles"></ul></div>
+    <div id="exSlots" class="ex-slots"></div>
     <div class="field check"><label><input type="checkbox" id="exOverwrite"> Overwrite existing files</label></div>
-    <div class="modal-foot"><span class="small" id="exNote"></span><div class="spacer"></div><button id="exCancel">Cancel</button><button id="exGo" class="primary">Export</button></div>
+    <div class="modal-foot"><span class="small" id="exNote"></span><div class="spacer"></div><button id="exCancel">Cancel</button><button id="exGo" class="primary"><span class="spinner" aria-hidden="true"></span><span class="label">Export</span></button></div>
   </div>
 </div>
 <div class="toast" id="toast" hidden></div>
-<input type="file" id="fileTexture" accept=".png,.jpg,.jpeg,.tga,.bmp" hidden>
+<input type="file" id="fileTexture" accept=".png,.jpg,.jpeg,.tga,.bmp" multiple hidden>
 <input type="file" id="fileModel" accept=".obj,.fbx" hidden>
 <input type="file" id="filePreset" accept=".json" hidden>
 <script type="module" src="app.js"></script>

@@ -1,6 +1,6 @@
 // MapForge UI: owns state S and the DOM. Map math lives in engine.js (run in worker.js); 3D in viewer3d.js.
-import { DEFAULTS, withDefaults, PIPELINES, OUTPUTS, baseName, rgbToHex } from './engine.js';
-import { createViewer } from './viewer3d.js';
+import { DEFAULTS, withDefaults, PIPELINES, OUTPUTS, baseName, rgbToHex, matchSlot, exportNames } from './engine.js';
+import { createViewer, DEFAULT_SLOT } from './viewer3d.js';
 
 const T = window.__TAURI__;
 const IS_TAURI = !!(T && T.core);
@@ -50,11 +50,18 @@ const SECTIONS = [
   ] },
 ];
 
-const S = {
+/** One material slot (submesh material) of the model: its own texture, settings and preview maps. */
+const newSlot = (id, name) => ({
+  id, name,
+  albedo: null,              // {rgba, w, h, name, path}
   settings: withDefaults(),
+  preview: {},               // worker display buffers by map id + w, h
+});
+
+const S = {
+  slots: [newSlot(DEFAULT_SLOT, 'Default')],
+  active: 0,
   pipeline: 'urp',
-  albedo: null,       // {rgba, w, h, name, path}
-  preview: {},        // worker display buffers by map id + w, h
   tab: 'albedo',
   view3d: 'lit',
   previewSize: 1024,
@@ -63,57 +70,74 @@ const S = {
   view: { zoom: 1, x: 0, y: 0, fit: true },
   exportFolder: '',
 };
+const cur = () => S.slots[S.active];
+const slotById = (id) => S.slots.find((x) => x.id === id);
+// S.albedo / S.settings / S.preview always mean the active slot's.
+for (const k of ['albedo', 'settings', 'preview']) Object.defineProperty(S, k, { get: () => cur()[k], set: (v) => { cur()[k] = v; } });
 
 // ---------- worker ----------
 const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
-let reqId = 0, inFlight = false, queued = false, exportResolve = null, lastStart = 0;
+let reqId = 0, inFlight = null, exportResolve = null, lastStart = 0;
+const pending = new Set(); // slot ids waiting for a preview (one request in flight, latest settings win)
 worker.onmessage = (e) => {
-  const m = e.data;
+  const m = e.data, sl = slotById(m.slot);
   if (m.type === 'albedoReady') {
-    S.preview = { w: m.w, h: m.h, albedo: m.rgba || S.albedo.rgba };
-    viewer.setAlbedo(S.preview.albedo, m.w, m.h);
-    requestPreview();
+    if (!sl || !sl.albedo) return;
+    sl.preview = { w: m.w, h: m.h, albedo: m.rgba || sl.albedo.rgba };
+    viewer.setAlbedo(sl.id, sl.preview.albedo, m.w, m.h);
+    requestPreview(sl);
+    if (sl === cur()) draw2d();
   } else if (m.type === 'preview') {
-    inFlight = false;
-    const P = S.preview;
-    for (const k of ['height', 'normal', 'ao', 'rough', 'smooth', 'metal', 'orm']) if (m[k]) P[k] = m[k];
-    if (m.normal) viewer.setNormal(P.normal, P.w, P.h, S.settings.normal.flipY);
-    if (m.orm) viewer.setORM(P.orm, P.w, P.h);
-    syncSingle();
-    draw2d();
-    $('statusR').textContent = `Preview ${P.w}×${P.h} · ${Math.round(performance.now() - lastStart)} ms`;
-    if (queued) { queued = false; requestPreview(); } else $('busy').hidden = true;
+    inFlight = null;
+    if (sl && !m.skipped) {
+      const P = sl.preview;
+      for (const k of ['height', 'normal', 'ao', 'rough', 'smooth', 'metal', 'orm']) if (m[k]) P[k] = m[k];
+      if (m.normal) viewer.setNormal(sl.id, P.normal, P.w, P.h, sl.settings.normal.flipY);
+      if (m.orm) viewer.setORM(sl.id, P.orm, P.w, P.h);
+      syncSingle([sl]);
+      if (sl === cur()) { draw2d(); $('statusR').textContent = `Preview ${P.w}×${P.h} · ${Math.round(performance.now() - lastStart)} ms`; }
+      renderSlots();
+    }
+    pump();
   } else if (m.type === 'export') {
     exportResolve && exportResolve(m);
   } else if (m.type === 'error') {
-    inFlight = false; $('busy').hidden = true;
+    inFlight = null;
     toast('Error: ' + m.message, true);
     if (exportResolve) exportResolve(null);
+    pump();
   }
 };
 
-function requestPreview() {
-  if (!S.albedo) return;
-  if (inFlight) { queued = true; return; }
-  inFlight = true; $('busy').hidden = false; lastStart = performance.now();
-  worker.postMessage({ type: 'preview', id: ++reqId, settings: S.settings });
+function requestPreview(sl = cur()) {
+  if (!sl || !sl.albedo) return;
+  pending.add(sl.id);
+  pump();
+}
+function pump() {
+  if (inFlight) return;
+  const id = pending.values().next().value;
+  if (id === undefined) { $('busy').hidden = true; return; }
+  pending.delete(id);
+  const sl = slotById(id);
+  if (!sl || !sl.albedo) return pump();
+  inFlight = id; $('busy').hidden = false; lastStart = performance.now();
+  worker.postMessage({ type: 'preview', id: ++reqId, slot: id, settings: sl.settings });
 }
 
-function sendAlbedo() {
-  S.preview = {};
-  inFlight = false; queued = false;
-  worker.postMessage({ type: 'albedo', id: ++reqId, rgba: S.albedo.rgba, w: S.albedo.w, h: S.albedo.h, previewSize: S.previewSize });
+function sendAlbedo(sl = cur()) {
+  sl.preview = {};
+  worker.postMessage({ type: 'albedo', id: ++reqId, slot: sl.id, rgba: sl.albedo.rgba, w: sl.albedo.w, h: sl.albedo.h, previewSize: S.previewSize });
 }
 
 // ---------- 3D ----------
 const viewer = createViewer($('view3d'), { background: getComputedStyle(document.documentElement).getPropertyValue('--view-bg').trim() });
 
-function syncSingle() {
-  const P = S.preview;
-  if (S.view3d === 'lit') { viewer.setView('lit'); return; }
-  if (S.tab === 'albedo') { viewer.setView('albedo'); return; }
-  if (P[S.tab]) viewer.setSingle(S.tab === 'normal' ? P.normal : P[S.tab], P.w, P.h);
-  viewer.setView(S.tab);
+/** 3D view mode, and the single map shown on each slot when the 3D view shows the selected map. */
+function syncSingle(list = S.slots) {
+  const mode = S.view3d === 'lit' ? 'lit' : S.tab === 'albedo' ? 'albedo' : S.tab;
+  if (mode !== 'lit' && mode !== 'albedo') for (const sl of list) { const P = sl.preview; if (P[mode]) viewer.setSingle(sl.id, P[mode], P.w, P.h); }
+  viewer.setView(mode);
 }
 
 // ---------- 2D view ----------
@@ -180,8 +204,12 @@ cv.addEventListener('dblclick', () => { S.view.fit = true; draw2d(); });
 
 $('view3d').addEventListener('pointerdown', (e) => {
   if (!S.picking) return;
-  const uv = viewer.pick(e.clientX, e.clientY);
-  if (uv) { e.stopPropagation(); addPick(uv); }
+  const hit = viewer.pick(e.clientX, e.clientY);
+  if (!hit) return;
+  e.stopPropagation();
+  const i = S.slots.findIndex((x) => x.id === hit.slot);
+  if (i >= 0 && i !== S.active) selectSlot(i); // picking on another material switches to it
+  if (S.albedo) addPick(hit); else toast('This material has no texture yet.', true);
 }, true);
 
 // ---------- tabs / segments ----------
@@ -205,7 +233,7 @@ function segment(id, attr, onPick) {
 }
 segment('shapeSeg', 'shape', (s) => viewer.setShape(s));
 segment('view3dSeg', 'v', (v) => { S.view3d = v; syncSingle(); });
-segment('resSeg', 'res', (r) => { S.previewSize = +r; if (S.albedo) sendAlbedo(); });
+segment('resSeg', 'res', (r) => { S.previewSize = +r; for (const sl of S.slots) if (sl.albedo) sendAlbedo(sl); });
 segment('pipeSeg', 'pipe', (p) => { S.pipeline = p; renderOutputs(); });
 
 function buildPipelines() {
@@ -352,32 +380,92 @@ async function readRGBA(src) {
   return { w: bmp.width, h: bmp.height, rgba: g.getImageData(0, 0, bmp.width, bmp.height).data };
 }
 
-async function openTexture(src) {
+async function openTexture(src, sl = cur()) {
   try {
     const name = typeof src === 'string' ? src.split(/[\\/]/).pop() : src.name;
     status(`Loading ${name}…`);
     const img = await readRGBA(src);
-    S.albedo = { ...img, name, path: typeof src === 'string' ? src : '' };
-    if (S.albedo.path) S.exportFolder = dirOf(S.albedo.path);
-    $('texName').textContent = name; $('texName').title = S.albedo.path || name;
-    $('texSize').textContent = `${img.w} × ${img.h}`;
-    drawThumb();
-    S.view.fit = true;
+    sl.albedo = { ...img, name, path: typeof src === 'string' ? src : '' };
+    if (sl.albedo.path) S.exportFolder = dirOf(sl.albedo.path);
+    if (sl === cur()) S.view.fit = true;
     $('btnExport').disabled = false;
-    renderOutputs(); renderPicks();
-    sendAlbedo();
-    status(`${name} · ${img.w}×${img.h}`);
+    renderSlots(); renderTexInfo(); renderOutputs(); renderPicks();
+    sendAlbedo(sl);
+    status(`${name} · ${img.w}×${img.h}` + (S.slots.length > 1 ? ` → ${sl.name}` : ''));
   } catch (err) { toast('Could not open the texture: ' + (err.message || err), true); status(''); }
 }
 
-function drawThumb() {
-  const a = S.albedo, c = $('texThumb'), g = c.getContext('2d');
+/** Several textures at once (drop): each goes to the material whose name it contains, else to an empty one. */
+function openTextures(list) {
+  if (list.length === 1) return openTexture(list[0]);
+  const taken = new Set();
+  for (const src of list) {
+    const name = typeof src === 'string' ? src : src.name;
+    const i = matchSlot(name, S.slots.map((x, k) => ({ name: x.name, hasTexture: !!x.albedo || taken.has(k) })));
+    const k = i >= 0 ? i : S.active;
+    taken.add(k);
+    openTexture(src, S.slots[k]);
+  }
+}
+
+/** Draw an albedo into a small canvas, letterboxed. */
+function drawThumbInto(c, a) {
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, c.width, c.height);
+  if (!a) return;
   const tmp = document.createElement('canvas'); tmp.width = a.w; tmp.height = a.h;
   tmp.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(a.rgba.buffer, a.rgba.byteOffset, a.w * a.h * 4), a.w, a.h), 0, 0);
-  g.clearRect(0, 0, c.width, c.height);
   const k = Math.min(c.width / a.w, c.height / a.h);
   g.drawImage(tmp, (c.width - a.w * k) / 2, (c.height - a.h * k) / 2, a.w * k, a.h * k);
 }
+
+function renderTexInfo() {
+  const a = S.albedo;
+  $('texTitle').textContent = S.slots.length > 1 ? `Texture · ${cur().name}` : 'Texture';
+  $('texName').textContent = a ? a.name : 'No texture';
+  $('texName').title = a ? a.path || a.name : '';
+  $('texSize').textContent = a ? `${a.w} × ${a.h}` : 'PNG, JPG, TGA, BMP';
+  drawThumbInto($('texThumb'), a);
+}
+
+/** Materials list (only shown when the model has more than one). */
+function renderSlots() {
+  const many = S.slots.length > 1;
+  $('matCard').hidden = !many;
+  $('matCount').textContent = S.slots.length;
+  const list = $('matList'); list.innerHTML = '';
+  S.slots.forEach((sl, i) => {
+    const row = document.createElement('div'); row.className = 'mat' + (i === S.active ? ' on' : '');
+    const c = document.createElement('canvas'); c.width = 28; c.height = 28; drawThumbInto(c, sl.albedo);
+    const txt = document.createElement('div'); txt.className = 'txt';
+    const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = sl.name;
+    const sz = document.createElement('div'); sz.className = 'sz'; sz.textContent = sl.albedo ? sl.albedo.name : 'No texture';
+    txt.append(nm, sz); row.append(c, txt);
+    row.onclick = () => selectSlot(i);
+    list.appendChild(row);
+  });
+  $('btnExport').disabled = !S.slots.some((x) => x.albedo);
+}
+
+function selectSlot(i) {
+  if (i === S.active || !S.slots[i]) return;
+  S.active = i;
+  viewer.setActiveSlot(cur().id);
+  S.view.fit = true;
+  renderSlots(); renderTexInfo(); renderOutputs(); syncControls(); draw2d();
+}
+
+$('btnCopyAll').onclick = () => {
+  const src = cur().settings;
+  for (const sl of S.slots) {
+    if (sl === cur()) continue;
+    const picks = sl.settings.metal.picks; // picked colors belong to each texture
+    sl.settings = withDefaults(JSON.parse(JSON.stringify(src)));
+    sl.settings.metal.picks = picks;
+    requestPreview(sl);
+  }
+  toast(`Settings copied to ${S.slots.length - 1} material${S.slots.length > 2 ? 's' : ''} (metal colors kept).`);
+};
 
 async function openModel(src) {
   try {
@@ -390,19 +478,43 @@ async function openModel(src) {
       info = viewer.loadOBJ(typeof src === 'string' ? await T.core.invoke('read_text', { path: src }) : await src.text());
     }
     S.modelName = name;
+    setSlots(info.slots);
     const mb = $('shapeSeg').querySelector('[data-shape=model]');
     mb.disabled = false; mb.title = name;
     for (const x of $('shapeSeg').children) x.classList.toggle('on', x === mb);
-    $('modelInfo').textContent = `${name} · ${info.meshes} mesh${info.meshes > 1 ? 'es' : ''}`;
+    $('modelInfo').textContent = `${name} · ${info.meshes} mesh${info.meshes > 1 ? 'es' : ''} · ${info.slots.length} material${info.slots.length > 1 ? 's' : ''}`;
     if (!info.hasUV) toast('This model has no UVs, so the texture cannot be mapped onto it.', true);
   } catch (err) { toast('Could not open the model: ' + (err.message || err), true); }
 }
 
-function routeOpen(src) {
-  const e = ext(typeof src === 'string' ? src : src.name);
-  if (TEX_EXTS.includes(e)) return openTexture(src);
-  if (MODEL_EXTS.includes(e)) return openModel(src);
-  toast(`Unsupported file type: .${e}`, true);
+/**
+ * New model → new material slots. A slot keeps the texture and settings of the old slot with the same
+ * name; a lone old slot (no model before) hands its texture to the first new slot.
+ */
+function setSlots(list) {
+  const old = S.slots, activeName = cur().name;
+  for (const sl of old) worker.postMessage({ type: 'drop', slot: sl.id });
+  viewer.clearSlots();
+  S.slots = list.map(({ id, name }, k) => {
+    const prev = old.find((o) => o.name === name) || (old.length === 1 && k === 0 ? old[0] : null);
+    const sl = newSlot(id, name);
+    if (prev) { sl.albedo = prev.albedo; sl.settings = prev.settings; }
+    return sl;
+  });
+  S.active = Math.max(0, S.slots.findIndex((x) => x.name === activeName));
+  viewer.setActiveSlot(cur().id);
+  for (const sl of S.slots) if (sl.albedo) sendAlbedo(sl);
+  pending.clear();
+  renderSlots(); renderTexInfo(); renderOutputs(); syncControls(); draw2d();
+}
+
+/** Files from a dialog or a drop: models first (they define the materials), then textures. */
+async function routeOpen(list) {
+  const kind = (src) => ext(typeof src === 'string' ? src : src.name);
+  const models = list.filter((f) => MODEL_EXTS.includes(kind(f))), textures = list.filter((f) => TEX_EXTS.includes(kind(f)));
+  for (const f of list) if (!MODEL_EXTS.includes(kind(f)) && !TEX_EXTS.includes(kind(f))) toast(`Unsupported file type: .${kind(f)}`, true);
+  if (models.length) await openModel(models[models.length - 1]);
+  if (textures.length) openTextures(textures);
 }
 
 async function browseTexture() {
@@ -410,6 +522,7 @@ async function browseTexture() {
   const p = await T.dialog.open({ filters: [{ name: 'Textures', extensions: TEX_EXTS }] });
   if (p) openTexture(p);
 }
+$('texInfo').onclick = browseTexture;
 async function browseModel() {
   if (!IS_TAURI) return $('fileModel').click();
   const p = await T.dialog.open({ filters: [{ name: 'Models', extensions: MODEL_EXTS }] });
@@ -419,7 +532,7 @@ $('btnTexture').onclick = browseTexture;
 $('emptyBrowse').onclick = (e) => { e.preventDefault(); browseTexture(); };
 $('dropCard').onclick = (e) => { if (e.target.id !== 'emptyBrowse') browseTexture(); };
 $('btnModel').onclick = browseModel;
-$('fileTexture').onchange = (e) => { if (e.target.files[0]) openTexture(e.target.files[0]); e.target.value = ''; };
+$('fileTexture').onchange = (e) => { if (e.target.files.length) openTextures([...e.target.files]); e.target.value = ''; };
 $('fileModel').onchange = (e) => { if (e.target.files[0]) openModel(e.target.files[0]); e.target.value = ''; };
 
 // drag & drop
@@ -429,28 +542,53 @@ if (IS_TAURI) {
     const p = ev.payload;
     if (p.type === 'enter' || p.type === 'over') overlay.classList.add('show');
     else if (p.type === 'leave') overlay.classList.remove('show');
-    else if (p.type === 'drop') { overlay.classList.remove('show'); for (const path of p.paths) routeOpen(path); }
+    else if (p.type === 'drop') { overlay.classList.remove('show'); routeOpen(p.paths); }
   });
 } else {
   window.addEventListener('dragover', (e) => { e.preventDefault(); overlay.classList.add('show'); });
   window.addEventListener('dragleave', (e) => { if (!e.relatedTarget) overlay.classList.remove('show'); });
-  window.addEventListener('drop', (e) => { e.preventDefault(); overlay.classList.remove('show'); for (const f of e.dataTransfer.files) routeOpen(f); });
+  window.addEventListener('drop', (e) => { e.preventDefault(); overlay.classList.remove('show'); routeOpen([...e.dataTransfer.files]); });
 }
 
 // ---------- export ----------
+/** Slots that will be exported (those with a texture) and their default names. */
+function exportSlots() {
+  const list = S.slots.filter((x) => x.albedo);
+  const names = exportNames(list.map((x) => ({ name: x.name, texture: x.albedo.name })));
+  return list.map((sl, i) => ({ sl, name: names[i] }));
+}
+
 function openExport() {
-  if (!S.albedo) return;
+  const list = exportSlots();
+  if (!list.length) return;
   $('exFolder').value = S.exportFolder;
-  $('exName').value = baseName(S.albedo.name);
   $('exFolder').parentElement.parentElement.hidden = !IS_TAURI;
-  $('exNote').textContent = `${PIPELINES[S.pipeline].label} · ${S.albedo.w}×${S.albedo.h}`;
-  outputLines($('exFiles'), $('exName').value);
+  $('exNote').textContent = PIPELINES[S.pipeline].label + (list.length > 1 ? ` · ${list.length} materials` : ` · ${list[0].sl.albedo.w}×${list[0].sl.albedo.h}`);
+  const box = $('exSlots'); box.innerHTML = '';
+  for (const { sl, name } of list) {
+    const f = document.createElement('div'); f.className = 'field';
+    const lab = document.createElement('label'); lab.textContent = list.length > 1 ? `Name · ${sl.name}` : 'Name';
+    const inp = document.createElement('input'); inp.spellcheck = false; inp.value = name; inp.dataset.slot = sl.id;
+    const ul = document.createElement('ul'); ul.className = 'outputs files';
+    inp.oninput = () => outputLines(ul, inp.value);
+    outputLines(ul, name);
+    f.append(lab, inp, ul); box.appendChild(f);
+  }
   $('exportModal').hidden = false;
 }
-$('exName').oninput = () => outputLines($('exFiles'), $('exName').value);
 $('btnExport').onclick = openExport;
-$('exCancel').onclick = () => { $('exportModal').hidden = true; };
+$('exCancel').onclick = () => { if (!exporting) $('exportModal').hidden = true; };
 $('exPick').onclick = async () => { const d = await T.dialog.open({ directory: true, defaultPath: S.exportFolder || undefined }); if (d) { S.exportFolder = d; $('exFolder').value = d; } };
+
+/** Busy state of the Export button: spinner + progress text, or back to normal. */
+let exporting = false;
+function setExporting(text) {
+  exporting = !!text;
+  const b = $('exGo');
+  b.disabled = exporting; $('exCancel').disabled = exporting; $('btnExport').classList.toggle('loading', exporting);
+  b.classList.toggle('loading', exporting);
+  b.querySelector('.label').textContent = text || 'Export';
+}
 
 function rawBody(w, h, data) {
   const bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
@@ -469,31 +607,34 @@ function download(name, w, h, f) {
 }
 
 $('exGo').onclick = async () => {
-  const name = $('exName').value.trim() || baseName(S.albedo.name);
   const folder = $('exFolder').value.trim();
   if (IS_TAURI && !folder) { toast('Choose a folder first.', true); return; }
-  $('exGo').disabled = true; $('exGo').textContent = 'Exporting…';
+  const jobs = [...$('exSlots').querySelectorAll('input[data-slot]')].map((inp) => ({ sl: slotById(inp.dataset.slot), name: inp.value.trim() }));
+  let written = 0, skipped = 0;
   try {
-    const result = await new Promise((resolve) => {
-      exportResolve = resolve;
-      worker.postMessage({ type: 'export', id: ++reqId, settings: S.settings, pipeline: S.pipeline });
-    });
-    exportResolve = null;
-    if (!result) return;
-    let written = 0, skipped = 0;
-    for (const f of result.files) {
-      const file = name + OUTPUTS[f.id].suffix + '.png';
-      if (!IS_TAURI) { download(file, result.w, result.h, f); written++; continue; }
-      const path = folder + sep(folder) + file;
-      if (!$('exOverwrite').checked && await T.core.invoke('file_exists', { path })) { skipped++; continue; }
-      await T.core.invoke('save_png', rawBody(result.w, result.h, f.data), { headers: { 'x-path': encodeURIComponent(path), 'x-format': f.format } });
-      written++;
+    for (let n = 0; n < jobs.length; n++) {
+      const { sl } = jobs[n], name = jobs[n].name || baseName(sl.albedo.name);
+      setExporting(jobs.length > 1 ? `Exporting ${n + 1}/${jobs.length}…` : 'Exporting…');
+      const result = await new Promise((resolve) => {
+        exportResolve = resolve;
+        worker.postMessage({ type: 'export', id: ++reqId, slot: sl.id, settings: sl.settings, pipeline: S.pipeline });
+      });
+      exportResolve = null;
+      if (!result) return;
+      for (const f of result.files) {
+        const file = name + OUTPUTS[f.id].suffix + '.png';
+        if (!IS_TAURI) { download(file, result.w, result.h, f); written++; continue; }
+        const path = folder + sep(folder) + file;
+        if (!$('exOverwrite').checked && await T.core.invoke('file_exists', { path })) { skipped++; continue; }
+        await T.core.invoke('save_png', rawBody(result.w, result.h, f.data), { headers: { 'x-path': encodeURIComponent(path), 'x-format': f.format } });
+        written++;
+      }
     }
     S.exportFolder = folder;
     $('exportModal').hidden = true;
     toast(`Exported ${written} map${written === 1 ? '' : 's'}` + (skipped ? ` · ${skipped} skipped (already exist)` : '') + '.');
   } catch (err) { toast('Export failed: ' + (err.message || err), true); }
-  finally { $('exGo').disabled = false; $('exGo').textContent = 'Export'; }
+  finally { setExporting(null); }
 };
 
 // ---------- presets ----------
@@ -520,6 +661,28 @@ $('btnLoadPreset').onclick = async () => {
 $('filePreset').onchange = async (e) => { if (e.target.files[0]) applyPreset(await e.target.files[0].text()); e.target.value = ''; };
 $('btnResetAll').onclick = () => { S.settings = withDefaults(); syncControls(); changed(); };
 
+// ---------- splitter between the 3D and 2D views ----------
+const SPLIT_KEY = 'mapforge.split';
+function setSplit(f) {
+  f = Math.min(0.85, Math.max(0.15, f));
+  $('pane3d').style.flex = `${f} 1 0`; $('pane2d').style.flex = `${1 - f} 1 0`;
+  return f;
+}
+function initSplitter() {
+  const bar = $('splitter'), center = bar.parentElement;
+  setSplit(+localStorage.getItem(SPLIT_KEY) || 0.5);
+  let dragging = false;
+  bar.addEventListener('pointerdown', (e) => { dragging = true; bar.setPointerCapture(e.pointerId); bar.classList.add('drag'); document.body.classList.add('resizing'); });
+  bar.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const r = center.getBoundingClientRect();
+    localStorage.setItem(SPLIT_KEY, setSplit((e.clientX - r.left) / r.width));
+  });
+  const end = () => { dragging = false; bar.classList.remove('drag'); document.body.classList.remove('resizing'); };
+  bar.addEventListener('pointerup', end); bar.addEventListener('pointercancel', end);
+  bar.addEventListener('dblclick', () => { localStorage.setItem(SPLIT_KEY, setSplit(0.5)); });
+}
+
 // ---------- misc ----------
 let toastTimer = 0;
 function toast(msg, err = false) {
@@ -534,13 +697,16 @@ window.addEventListener('keydown', (e) => {
   if (e.ctrlKey && k === 'o') { e.preventDefault(); browseTexture(); }
   else if (e.ctrlKey && k === 'e') { e.preventDefault(); openExport(); }
   else if (!e.ctrlKey && k === 'p') setPicking(!S.picking);
-  else if (k === 'escape') { if (!$('exportModal').hidden) $('exportModal').hidden = true; else setPicking(false); }
+  else if (k === 'escape') { if (!$('exportModal').hidden) { if (!exporting) $('exportModal').hidden = true; } else setPicking(false); }
 });
 
 buildTabs();
 buildPipelines();
 buildSliders();
+renderSlots();
+renderTexInfo();
 draw2d();
+initSplitter();
 
 // Test hook for headless checks in a plain browser (no Tauri).
-if (!IS_TAURI) window.__mapforge = { S, openTexture, openModel, addPick, viewer };
+if (!IS_TAURI) window.__mapforge = { S, openTexture, openModel, routeOpen, addPick, selectSlot, viewer };
