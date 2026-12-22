@@ -38,8 +38,13 @@ The Windows build runs in CI on the pull request. Not yet tried on Windows.
 - One material per model.
 
 ## Next steps
-1. User test on Windows with real Store / GPT textures; tune the defaults from that feedback.
-2. Try FBX files from the Asset Store (multi-material, skinned, embedded textures) and fix what breaks.
-3. v2: AO baked from the model's geometry (ray casting in UV space).
-4. v2: write Unity `.meta` files (import settings) and / or a `.mat` for the chosen pipeline.
-5. Brush to paint the metal mask by hand.
+For the next phase:
+1. Export feedback: show a spinning spinner on or next to the Export button while it works (today it only
+   changes the text to "Exporting…").
+2. Draggable splitter between the 3D view and the 2D texture view, so the space can be shared as wanted.
+
+Then:
+3. Try FBX files from the Asset Store (multi-material, skinned, embedded textures) and fix what breaks.
+4. v2: AO baked from the model's geometry (ray casting in UV space).
+5. v2: write Unity `.meta` files (import settings) and / or a `.mat` for the chosen pipeline.
+6. Brush to paint the metal mask by hand.
