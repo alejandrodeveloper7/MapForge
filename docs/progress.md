@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 2026-12-22 · Version: 0.2.0 (FBX import; released automatically by CI on merge, D-011)_
+_Last updated: 2026-12-22 · Version: 0.2.0 (user tested it, feedback below) (FBX import; released automatically by CI on merge, D-011)_
 
 ## State
 v0.1.0 is released; v0.2.0 adds FBX. Both are checked in a headless browser (Chromium + SwiftShader, no Tauri): texture and OBJ
@@ -38,8 +38,13 @@ The Windows build runs in CI on the pull request. Not yet tried by the user on W
 - One material per model.
 
 ## Next steps
-1. User test on Windows with real Store / GPT textures; tune the defaults from that feedback.
-2. Try FBX files from the Asset Store (multi-material, skinned, embedded textures) and fix what breaks.
-3. v2: AO baked from the model's geometry (ray casting in UV space).
-4. v2: write Unity `.meta` files (import settings) and / or a `.mat` for the chosen pipeline.
-5. Brush to paint the metal mask by hand (decided later by the user).
+User feedback 2026-12-22 on v0.2.0: "it's great". Do these in the next phase, not before:
+1. Export feedback: show a spinning spinner on or next to the Export button while it works (today it only
+   changes the text to "Exporting…").
+2. Draggable splitter between the 3D view and the 2D texture view, so the space can be shared as wanted.
+
+Then:
+3. Try FBX files from the Asset Store (multi-material, skinned, embedded textures) and fix what breaks.
+4. v2: AO baked from the model's geometry (ray casting in UV space).
+5. v2: write Unity `.meta` files (import settings) and / or a `.mat` for the chosen pipeline.
+6. Brush to paint the metal mask by hand (decided later by the user).
