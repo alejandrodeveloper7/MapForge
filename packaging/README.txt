@@ -25,7 +25,12 @@ How to use
 - Export (Ctrl+E) writes PNG files next to the texture by default, with suffixes such as _Normal,
   _MetallicSmoothness, _MaskMap, _Occlusion and _Height (16-bit).
 
-Unity import settings
+Unity files
+- With "Unity files (.meta + material)" ticked (default), export also writes the .meta of every map with the
+  right import settings and a material (.mat) for the chosen pipeline with the maps already linked. Export into a
+  folder of your Unity project and it is ready. The albedo is linked if it has a .meta or is in the same folder.
+
+Unity import settings (what the .meta files set for you)
 - _Normal: Texture Type = Normal map.
 - Every other map except the albedo: untick sRGB (Color Texture).
 - URP Lit / Standard: _MetallicSmoothness goes in Metallic Map, Smoothness Source = Metallic Alpha.

@@ -27,6 +27,7 @@ Portable Windows 11 desktop app (Tauri 2 + vanilla JS + vendored three.js) that 
 ## Code rules
 - `src/engine.js` is pure: no DOM, no Tauri, no globals. Only RGBA buffers in, maps out.
   Anything about map generation or Unity channel packing lives there. Sizes are fractions of the image (D-004).
+- `src/unity.js` is pure too: Unity `.meta` / `.mat` text from GUIDs and sizes. Shader GUIDs live in `SHADERS`.
 - `src/worker.js` only runs the engine off the UI thread. No logic of its own beyond message plumbing.
 - `src/viewer3d.js` owns three.js / WebGL. No app state, no engine math.
 - `src/app.js` owns UI state (`S`) and DOM. It calls the engine (via the worker) and the viewer, never re-implements them.

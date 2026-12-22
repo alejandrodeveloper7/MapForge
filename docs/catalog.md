@@ -52,6 +52,16 @@ Supported inputs: textures `png jpg jpeg tga bmp` (`TEX_EXTS` in app.js), models
 | `matchSlot(textureName, [{name, hasTexture}])` | Slot index for a texture by name, else first empty, else -1 (D-013) |
 | `exportNames([{name, texture}])` | Export base name per slot; slot name appended on clashes |
 
+## Unity files (`src/unity.js`) – pure
+| Export | Purpose |
+|---|---|
+| `SHADERS` | Shader references per pipeline (URP Lit, Standard, HDRP Lit) |
+| `newGuid(bytes16)`, `metaGuid(text)` | New GUID from random bytes; GUID of an existing .meta |
+| `maxSizeFor(w,h)` | Unity max-size option that keeps full resolution |
+| `IMPORT` | Per output: `kind` color / normal / data, `alpha` |
+| `textureMeta(guid,id,w,h)`, `materialMeta(guid)` | .meta text |
+| `materialYAML(pipeline,name,guids)`, `hasMaterial(pipeline)` | Material text; Separate maps has none |
+
 ## Worker (`src/worker.js`)
 One `MapGenerator` per material slot. Messages in (all carry `slot`): `albedo {rgba,w,h,previewSize}`, `drop`,
 `preview {settings}`, `export {settings,pipeline}`. Out (all carry `slot`): `albedoReady {w,h,rgba|null}`,
@@ -75,6 +85,8 @@ Internal `slot(id)` (lit + flat material and textures per slot), `syncSlot`, `us
 | `setSlots(list)`, `selectSlot(i)`, `renderSlots`, `renderTexInfo` | Slots from a new model, selection, Materials list |
 | `openTextures(list)` | Several textures → slots by name (`matchSlot`) |
 | `drawThumbInto(canvas, albedo)` | Letterboxed thumbnail |
+| `guid`, `exists`, `readGuid`, `writeText`, `writeTextureMeta`, `albedoGuid` | Unity files on export (D-015) |
+| `addLine(list, file, hint)` | Extra line in an output list |
 | `exportSlots`, `setExporting(text)` | Export jobs per slot; spinner / progress on the Export buttons |
 | `setSplit`, `initSplitter`, `SPLIT_KEY` | 3D / 2D splitter (localStorage) |
 | `readRGBA(src)` | Path (Tauri) or File (browser) → `{w,h,rgba}` |
