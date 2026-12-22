@@ -1,11 +1,26 @@
 # Progress
 
-_Last updated: 2026-12-22 · Version: 0.4.0 (Unity .meta + material on export; released by CI on merge, D-011)_
+_Last updated: 2026-12-22 · Version: 0.5.0 (metal brush, model AO, metal tools hint; released by CI on merge, D-011)_
 
 ## State
 v0.1.0 is released; v0.2.0 adds FBX. Both are checked in a headless browser (Chromium + SwiftShader, no Tauri): texture and OBJ
 loading, live preview of every map, metal picking, preset buttons and the export pipeline in the worker.
 The Windows build runs in CI on the pull request. Not yet tried by the user on Windows.
+
+## Done (v0.5.0)
+- Metal tools: Pick color / Paint / Erase buttons with the instructions shown right under them while a tool is
+  on (replaces the badge that stretched over the 3D view, M-007). Keys P / B / E, Esc stops.
+- Brush: paint or erase metal by dragging on the texture (round cursor at the real brush size; right-drag pans)
+  or on the model. Strokes are stored as UV points in the material's settings, so they work at any resolution
+  and are saved in presets (D-016). Undo (Ctrl+Z), Clear, stroke count; brush size remembered. On the model,
+  points are only joined when close in UV space, so a stroke never draws a line across another UV island.
+  Erase also removes metal that a picked color made. Reset / Copy settings to all keep strokes, like picks.
+- Model AO: AO baked on the GPU from the model's geometry (256 directions, depth maps, drawn in UV space) and
+  multiplied into the AO map. Sliders "From model" (amount) and "Model reach" (how far parts shadow each
+  other) in Ambient occlusion; only active with a model. Baked per material at up to 1024 px, seams padded,
+  re-baked when the model, texture size or reach changes, and before export (D-017). Roughness keeps the
+  texture AO only.
+- Confirmed by the user: v0.4.0 .meta files and URP material work in Unity.
 
 ## Done (v0.4.0)
 - Export option "Unity files (.meta + material)" (on by default, remembered). Every map gets a `.meta` with the
@@ -15,7 +30,6 @@ The Windows build runs in CI on the pull request. Not yet tried by the user on W
 - Existing `.meta` GUIDs are reused when overwriting, so materials that already use the files stay linked.
 - The albedo is linked through its own `.meta`; if it has none and sits in the export folder, one is written.
   Otherwise the material's Base Map stays empty and the app says so.
-- Not yet checked inside Unity by the user (generated text checked by tests only).
 
 ## Done (v0.3.0)
 - Models with several submeshes / materials: one slot per material (by name). Each slot has its own texture,
@@ -58,12 +72,7 @@ The Windows build runs in CI on the pull request. Not yet tried by the user on W
 - Presets save and load the selected material's settings only.
 
 ## Next steps
-Feedback for the next phase (user, 2026-12-22):
-- Metal picking hint looks broken: the "Click metal areas · Esc to stop" badge stretches over the whole 3D view
-  as a tall translucent panel. Cause: `.badge` is defined twice in styles.css (top:12px at line 66 and
-  bottom:12px at line 136), so both apply and it spans top to bottom. Fix: one rule, and show the hint as a small
-  note next to (or under) the "Pick metal" button saying to click on the model or the texture.
-1. User check in Unity: URP material and metas import correctly (then Standard / HDRP if used).
-2. Try more real Store FBX files with several materials.
-3. v2: AO baked from the model's geometry (ray casting in UV space).
-4. Brush to paint the metal mask by hand (decided later by the user).
+1. User check of v0.5.0: brush on the model and texture, model AO on a real Store model.
+2. Possible: brush outline in the 3D view (only the 2D view shows it now).
+3. Possible: model AO for UVs outside 0–1 (tiling UVs are baked as they are; they overlap now).
+4. Try more real Store FBX files with several materials.

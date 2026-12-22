@@ -215,6 +215,89 @@ export function metalMask(rgba, w, h, p) {
   return out;
 }
 
+/**
+ * Paint brush strokes over a mask (in place). A stroke is {m: 1 paint | 0 erase, r: radius as a fraction of the
+ * longest side, p: [u, v, u, v, …]} with u, v in 0–1 (v down). Each point stamps a disc with a soft rim; strokes
+ * apply in order, so a later erase wins over an earlier paint. `wrap` repeats stamps across tiling edges.
+ */
+export function paintStrokes(mask, w, h, strokes, wrap = false) {
+  const S = Math.max(w, h);
+  for (const st of strokes) {
+    const R = Math.max(0.75, st.r * S), inner = R * 0.6, R2 = R * R, paint = st.m === 1;
+    const rr = Math.ceil(R);
+    for (let k = 0; k + 1 < st.p.length; k += 2) {
+      const cx = st.p[k] * w - 0.5, cy = st.p[k + 1] * h - 0.5;
+      for (let dy = -rr; dy <= rr; dy++) {
+        let y = Math.round(cy) + dy;
+        if (wrap) y = ((y % h) + h) % h; else if (y < 0 || y >= h) continue;
+        const ddy = Math.round(cy) + dy - cy;
+        for (let dx = -rr; dx <= rr; dx++) {
+          const ddx = Math.round(cx) + dx - cx, d2 = ddx * ddx + ddy * ddy;
+          if (d2 > R2) continue;
+          let x = Math.round(cx) + dx;
+          if (wrap) x = ((x % w) + w) % w; else if (x < 0 || x >= w) continue;
+          const d = Math.sqrt(d2), a = d <= inner ? 1 : 1 - smoothstep(inner, R, d), i = y * w + x;
+          if (paint) { if (a > mask[i]) mask[i] = a; } else if (1 - a < mask[i]) mask[i] = 1 - a;
+        }
+      }
+    }
+  }
+  return mask;
+}
+
+/**
+ * Bilinear sample of a gray map {data, w, h} (any size) at w × h. Used for the model AO, which is baked once
+ * at its own size and then used for the preview and the full-size export alike.
+ */
+export function resampleGray(src, w, h) {
+  if (src.w === w && src.h === h) return src.data;
+  const out = new Float32Array(w * h), sw = src.w, sh = src.h, d = src.data;
+  for (let y = 0; y < h; y++) {
+    const fy = Math.min(sh - 1, Math.max(0, ((y + 0.5) * sh) / h - 0.5)), y0 = Math.floor(fy), y1 = Math.min(sh - 1, y0 + 1), ty = fy - y0;
+    for (let x = 0; x < w; x++) {
+      const fx = Math.min(sw - 1, Math.max(0, ((x + 0.5) * sw) / w - 0.5)), x0 = Math.floor(fx), x1 = Math.min(sw - 1, x0 + 1), tx = fx - x0;
+      const a = d[y0 * sw + x0] + (d[y0 * sw + x1] - d[y0 * sw + x0]) * tx;
+      const b = d[y1 * sw + x0] + (d[y1 * sw + x1] - d[y1 * sw + x0]) * tx;
+      out[y * w + x] = a + (b - a) * ty;
+    }
+  }
+  return out;
+}
+
+/**
+ * Fill texels that no UV triangle covered (cover[i] = 0) from covered neighbours, `passes` texels deep, so
+ * texture filtering at UV seams does not pull in the empty background. Remaining holes become 1 (open).
+ */
+export function dilate(gray, cover, w, h, passes = 8) {
+  const v = Float32Array.from(gray), c = Uint8Array.from(cover, (x) => (x ? 1 : 0));
+  for (let p = 0; p < passes; p++) {
+    const add = [];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (c[i]) continue;
+      let s = 0, n = 0;
+      for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) {
+        const yy = y + j, xx = x + k;
+        if (yy < 0 || yy >= h || xx < 0 || xx >= w) continue;
+        const q = yy * w + xx; if (c[q]) { s += v[q]; n++; }
+      }
+      if (n) add.push(i, s / n);
+    }
+    if (!add.length) break;
+    for (let k = 0; k < add.length; k += 2) { v[add[k]] = add[k + 1]; c[add[k]] = 1; }
+  }
+  for (let i = 0; i < v.length; i++) if (!c[i]) v[i] = 1;
+  return v;
+}
+
+/** Texture AO times the model AO (baked from the geometry), blended in by `amount` 0–1. */
+export function combineAO(tex, model, n, amount) {
+  if (!model || !(amount > 0)) return tex;
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) out[i] = tex[i] * (1 - amount + amount * model[i]);
+  return out;
+}
+
 /** Roughness 0–1 from luminance (brighter = smoother when variation > 0), cavities and the metal mask. */
 export function roughnessMap(lum, ao, mask, n, p, metal) {
   const lo = quantile(lum, 0.01), hi = quantile(lum, 0.99), span = hi - lo || 1;
@@ -239,9 +322,9 @@ export const DEFAULTS = Object.freeze({
   seamless: false,
   height: { fine: 0.6, medium: 0.5, large: 0.3, delight: 0.7, smooth: 0, contrast: 0.5, invert: false },
   normal: { strength: 0.4, flipY: false },
-  ao: { radius: 0.4, strength: 0.5 },
+  ao: { radius: 0.4, strength: 0.5, model: 1, reach: 0.25 },
   rough: { base: 0.65, variation: 0.3, cavity: 0.25 },
-  metal: { picks: [], tolerance: 0.3, softness: 0.4, value: 1, roughness: 0.3, base: 0 },
+  metal: { picks: [], strokes: [], tolerance: 0.3, softness: 0.4, value: 1, roughness: 0.3, base: 0 },
 });
 
 /** Deep copy of DEFAULTS merged with a partial settings object (unknown keys are dropped). */
@@ -253,6 +336,9 @@ export function withDefaults(partial = {}) {
     if (!src || typeof src !== 'object') continue;
     for (const k of Object.keys(out[sec])) if (k in src && typeof src[k] === typeof out[sec][k]) out[sec][k] = src[k];
   }
+  out.metal.strokes = (out.metal.strokes || [])
+    .filter((st) => st && Array.isArray(st.p) && st.p.length >= 2 && st.r > 0)
+    .map((st) => ({ m: st.m === 0 ? 0 : 1, r: Math.min(0.5, +st.r), p: st.p.map((v) => Math.max(0, Math.min(1, +v || 0))) }));
   out.metal.picks = (out.metal.picks || []).filter((c) => Array.isArray(c) && c.length === 3).map((c) => c.map((v) => Math.max(0, Math.min(255, v | 0))));
   return out;
 }
@@ -260,13 +346,22 @@ export function withDefaults(partial = {}) {
 // ---------- generator with stage cache ----------
 /**
  * Holds one albedo and regenerates only the stages whose settings changed.
- * Stages: lum → height → normal, height → ao, albedo → mask, (lum, ao, mask) → rough, mask → metal.
+ * Stages: lum → height → normal, height → aoTex (+ model AO) → ao, albedo → color mask (+ brush) → mask,
+ * (lum, aoTex, mask) → rough, mask → metal. Roughness uses the texture AO only, so the model AO amount
+ * does not change it.
  */
 export class MapGenerator {
   constructor(rgba, w, h) {
     this.rgba = rgba; this.w = w; this.h = h; this.n = w * h;
     this.lum = luminance(rgba, w, h);
     this.keys = {}; this.maps = {};
+    this.model = null; this.modelVersion = 0; // model AO at this size (Float32Array) or null
+  }
+
+  /** Model AO baked from the geometry, {data, w, h} at any size, or null. */
+  setModelAO(src) {
+    this.model = src ? resampleGray(src, this.w, this.h) : null;
+    this.modelVersion++;
   }
 
   _stage(name, key, fn) {
@@ -282,12 +377,16 @@ export class MapGenerator {
     if (this._stage('height', kH, () => heightFromLuma(this.lum, w, h, s.height, wrap))) changed.add('height');
     const kN = kH + JSON.stringify(s.normal);
     if (this._stage('normal', kN, () => normalFromHeight(this.maps.height, w, h, s.normal, wrap))) changed.add('normal');
-    const kA = kH + JSON.stringify(s.ao);
-    if (this._stage('ao', kA, () => aoFromHeight(this.maps.height, w, h, s.ao, wrap))) changed.add('ao');
-    const kM = JSON.stringify([s.metal.picks, s.metal.tolerance, s.metal.softness]);
-    if (this._stage('mask', kM, () => metalMask(this.rgba, w, h, s.metal))) changed.add('mask');
-    const kR = kA + kM + JSON.stringify([s.rough, s.metal.roughness]);
-    if (this._stage('rough', kR, () => roughnessMap(this.lum, this.maps.ao, this.maps.mask, n, s.rough, s.metal))) changed.add('rough');
+    const kT = kH + JSON.stringify([s.ao.radius, s.ao.strength]);
+    this._stage('aoTex', kT, () => aoFromHeight(this.maps.height, w, h, s.ao, wrap));
+    const kA = kT + JSON.stringify([s.ao.model, this.model ? this.modelVersion : -1]);
+    if (this._stage('ao', kA, () => combineAO(this.maps.aoTex, this.model, n, s.ao.model))) changed.add('ao');
+    const kC = JSON.stringify([s.metal.picks, s.metal.tolerance, s.metal.softness]);
+    this._stage('color', kC, () => metalMask(this.rgba, w, h, s.metal));
+    const kM = kC + JSON.stringify([wrap, s.metal.strokes]);
+    if (this._stage('mask', kM, () => (s.metal.strokes.length ? paintStrokes(Float32Array.from(this.maps.color), w, h, s.metal.strokes, wrap) : this.maps.color))) changed.add('mask');
+    const kR = kT + kM + JSON.stringify([s.rough, s.metal.roughness]);
+    if (this._stage('rough', kR, () => roughnessMap(this.lum, this.maps.aoTex, this.maps.mask, n, s.rough, s.metal))) changed.add('rough');
     const kMe = kM + JSON.stringify([s.metal.value, s.metal.base]);
     if (this._stage('metal', kMe, () => metallicMap(this.maps.mask, n, s.metal))) changed.add('metal');
     return { ...this.maps, changed };

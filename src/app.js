@@ -36,6 +36,8 @@ const SECTIONS = [
   { sec: 'ao', title: 'Ambient occlusion', items: [
     { key: 'radius', label: 'Radius', min: 0.05, max: 1, step: 0.01 },
     { key: 'strength', label: 'Strength', min: 0, max: 1, step: 0.01 },
+    { key: 'model', label: 'From model', min: 0, max: 1, step: 0.01, needsModel: true, tip: 'Shadows baked from the shape of the 3D model (open a model first)' },
+    { key: 'reach', label: 'Model reach', min: 0.02, max: 1, step: 0.01, needsModel: true, tip: 'How far away parts of the model still darken each other' },
   ] },
   { sec: 'rough', title: 'Roughness', items: [
     { key: 'base', label: 'Roughness', min: 0, max: 1, step: 0.01 },
@@ -66,7 +68,9 @@ const S = {
   tab: 'albedo',
   view3d: 'lit',
   previewSize: 1024,
-  picking: false,
+  tool: null,                // metal tools: null | 'pick' | 'paint' | 'erase'
+  brush: Math.min(0.2, Math.max(0.002, +localStorage.getItem('mapforge.brush') || 0.02)), // radius, fraction of the longest side
+  modelSerial: 0,            // bumps on every model load (model AO bakes are keyed on it)
   modelName: '',
   view: { zoom: 1, x: 0, y: 0, fit: true },
   exportFolder: '',
@@ -87,6 +91,7 @@ worker.onmessage = (e) => {
     sl.preview = { w: m.w, h: m.h, albedo: m.rgba || sl.albedo.rgba };
     viewer.setAlbedo(sl.id, sl.preview.albedo, m.w, m.h);
     requestPreview(sl);
+    scheduleBakes(50);
     if (sl === cur()) draw2d();
   } else if (m.type === 'preview') {
     inFlight = null;
@@ -172,6 +177,13 @@ function draw2d() {
     ctx.drawImage(bitmap, v.x + tx * P.w * v.zoom, v.y + ty * P.h * v.zoom, P.w * v.zoom, P.h * v.zoom);
   }
   ctx.globalAlpha = 1;
+  if (brushing() && cursor2d) { // brush outline at its real size
+    const r = cv.getBoundingClientRect(), x = (cursor2d.x - r.left) * dpr, y = (cursor2d.y - r.top) * dpr;
+    const rad = Math.max(2, S.brush * Math.max(P.w, P.h) * v.zoom);
+    ctx.lineWidth = 1.5 * dpr;
+    ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.beginPath(); ctx.arc(x, y, rad + dpr, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = S.tool === 'erase' ? '#ff8a8a' : '#ffffff'; ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.stroke();
+  }
 }
 new ResizeObserver(() => draw2d()).observe(cv);
 
@@ -184,17 +196,25 @@ function uvAt2d(clientX, clientY) {
   return { u: u - Math.floor(u), v: w - Math.floor(w) };
 }
 
-let drag = null;
+let drag = null, cursor2d = null;
+const brushing = () => S.tool === 'paint' || S.tool === 'erase';
 cv.addEventListener('pointerdown', (e) => {
-  if (S.picking) { const uv = uvAt2d(e.clientX, e.clientY); if (uv) addPick(uv); return; }
+  if (e.button === 0 && S.tool === 'pick') { const uv = uvAt2d(e.clientX, e.clientY); if (uv) addPick(uv); return; }
+  if (e.button === 0 && brushing()) {
+    const uv = uvAt2d(e.clientX, e.clientY); if (!uv) return;
+    beginStroke(); strokePoint(uv, Infinity); cv.setPointerCapture(e.pointerId); return;
+  }
   drag = { x: e.clientX, y: e.clientY, vx: S.view.x, vy: S.view.y }; cv.setPointerCapture(e.pointerId); cv.classList.add('drag');
 });
+cv.addEventListener('pointerleave', () => { cursor2d = null; if (brushing()) draw2d(); });
 cv.addEventListener('pointermove', (e) => {
+  if (brushing()) { cursor2d = { x: e.clientX, y: e.clientY }; if (stroke) { const uv = uvAt2d(e.clientX, e.clientY); if (uv) strokePoint(uv, 0.5); } draw2d(); }
   if (!drag) return;
   const dpr = window.devicePixelRatio || 1;
   S.view.fit = false; S.view.x = drag.vx + (e.clientX - drag.x) * dpr; S.view.y = drag.vy + (e.clientY - drag.y) * dpr; draw2d();
 });
-cv.addEventListener('pointerup', () => { drag = null; cv.classList.remove('drag'); });
+cv.addEventListener('pointerup', () => { drag = null; endStroke(); cv.classList.remove('drag'); });
+cv.addEventListener('contextmenu', (e) => e.preventDefault()); // right drag pans while a brush is on
 cv.addEventListener('wheel', (e) => {
   e.preventDefault();
   const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1, mx = (e.clientX - r.left) * dpr, my = (e.clientY - r.top) * dpr;
@@ -203,15 +223,27 @@ cv.addEventListener('wheel', (e) => {
 }, { passive: false });
 cv.addEventListener('dblclick', () => { S.view.fit = true; draw2d(); });
 
+// 3D view: pick or paint on the model. A press on empty space still orbits the camera.
 $('view3d').addEventListener('pointerdown', (e) => {
-  if (!S.picking) return;
+  if (!S.tool || e.button !== 0) return;
   const hit = viewer.pick(e.clientX, e.clientY);
   if (!hit) return;
   e.stopPropagation();
   const i = S.slots.findIndex((x) => x.id === hit.slot);
-  if (i >= 0 && i !== S.active) selectSlot(i); // picking on another material switches to it
-  if (S.albedo) addPick(hit); else toast('This material has no texture yet.', true);
+  if (i >= 0 && i !== S.active) selectSlot(i); // a click on another material switches to it
+  if (!S.albedo) { toast('This material has no texture yet.', true); return; }
+  if (S.tool === 'pick') { addPick(hit); return; }
+  viewer.setOrbit(false);
+  beginStroke(hit.slot); strokePoint(hit, Infinity);
+  $('view3d').setPointerCapture(e.pointerId);
 }, true);
+$('view3d').addEventListener('pointermove', (e) => {
+  if (!stroke || !stroke.slot) return;
+  const hit = viewer.pick(e.clientX, e.clientY);
+  // Only join points that are close in UV space: a jump means another UV island, not a line across the texture.
+  if (hit && hit.slot === stroke.slot) strokePoint(hit, stroke.r * 6);
+});
+for (const ev of ['pointerup', 'pointercancel']) $('view3d').addEventListener(ev, () => { if (stroke && stroke.slot) { endStroke(); viewer.setOrbit(true); } });
 
 // ---------- tabs / segments ----------
 function buildTabs() {
@@ -273,9 +305,9 @@ function buildSliders() {
     const t = document.createElement('span'); t.textContent = sec.title;
     const rs = document.createElement('button'); rs.textContent = 'Reset'; rs.title = 'Reset this section';
     rs.onclick = () => {
-      const picks = S.settings.metal.picks;
+      const { picks, strokes } = S.settings.metal;
       S.settings[sec.sec] = JSON.parse(JSON.stringify(DEFAULTS[sec.sec]));
-      if (sec.sec === 'metal') S.settings.metal.picks = picks; // picks are cleared one by one, not by Reset
+      if (sec.sec === 'metal') Object.assign(S.settings.metal, { picks, strokes }); // cleared on their own, not by Reset
       syncControls(); changed();
     };
     head.append(t, rs); box.appendChild(head);
@@ -289,7 +321,7 @@ function buildSliders() {
         c.onchange = () => { S.settings[sec.sec][it.key] = c.checked; changed(); };
         row.append(c, document.createTextNode(' ' + it.label));
       } else {
-        row.className = 'srow'; if (it.needsPicks) row.dataset.needsPicks = '1';
+        row.className = 'srow'; if (it.needsPicks) row.dataset.needsPicks = '1'; if (it.needsModel) row.dataset.needsModel = '1';
         const lab = document.createElement('span'); lab.className = 'lab'; lab.textContent = it.label;
         const r = document.createElement('input'); r.type = 'range'; r.min = it.min; r.max = it.max; r.step = it.step; r.dataset.sec = sec.sec; r.dataset.key = it.key;
         const val = document.createElement('span'); val.className = 'val';
@@ -306,27 +338,62 @@ function buildSliders() {
 }
 
 function buildPicks() {
-  const wrap = document.createElement('div'); wrap.className = 'picks'; wrap.id = 'picks';
+  const wrap = document.createElement('div'); wrap.className = 'picks-box'; wrap.id = 'picks';
   return wrap;
 }
+
+/** Metal tools: pick colors, paint, erase. The hint sits right under the buttons while a tool is on. */
+const TOOLS = [
+  { id: 'pick', icon: 'ic-pick', label: 'Pick color', key: 'P', hint: 'Click the metal parts on the model or on the texture. Esc to stop.' },
+  { id: 'paint', icon: 'ic-brush', label: 'Paint', key: 'B', hint: 'Drag on the model or the texture to paint metal. Ctrl+Z undoes, Esc stops. Right-drag pans the texture.' },
+  { id: 'erase', icon: 'ic-erase', label: 'Erase', key: 'E', hint: 'Drag to remove metal, also where a picked color made it metal. Ctrl+Z undoes, Esc stops.' },
+];
 function renderPicks() {
   const wrap = $('picks'); if (!wrap) return;
   wrap.innerHTML = '';
-  const btn = document.createElement('button'); btn.id = 'btnPick';
-  btn.innerHTML = '<i class="ic ic-pick"></i>';
-  btn.append(S.picking ? 'Click metal…' : 'Pick metal color');
-  btn.title = 'Click metal areas on the texture or the model (P). Esc to stop.';
-  btn.classList.toggle('on-toggle', S.picking);
-  btn.disabled = !S.albedo;
-  btn.onclick = () => setPicking(!S.picking);
-  wrap.appendChild(btn);
-  S.settings.metal.picks.forEach((c, i) => {
-    const sw = document.createElement('button'); sw.className = 'pick'; sw.style.background = rgbToHex(...c); sw.title = rgbToHex(...c) + ' · click to remove';
-    sw.onclick = () => { S.settings.metal.picks.splice(i, 1); renderPicks(); changed(); };
+  const m = S.settings.metal;
+  const row = document.createElement('div'); row.className = 'tools';
+  for (const t of TOOLS) {
+    const b = document.createElement('button'); b.dataset.tool = t.id;
+    b.innerHTML = `<i class="ic ${t.icon}"></i>`; b.append(t.label);
+    b.title = `${t.hint.split('.')[0]} (${t.key})`;
+    b.classList.toggle('on-toggle', S.tool === t.id);
+    b.disabled = !S.albedo;
+    b.onclick = () => setTool(S.tool === t.id ? null : t.id);
+    row.appendChild(b);
+  }
+  wrap.appendChild(row);
+  const tool = TOOLS.find((t) => t.id === S.tool);
+  if (tool) { const h = document.createElement('div'); h.className = 'tool-hint'; h.textContent = tool.hint; wrap.appendChild(h); }
+  if (brushing()) {
+    const r = document.createElement('div'); r.className = 'srow';
+    const lab = document.createElement('span'); lab.className = 'lab'; lab.textContent = 'Brush size';
+    const inp = document.createElement('input'); inp.type = 'range'; inp.min = 0.003; inp.max = 0.15; inp.step = 0.001; inp.value = S.brush;
+    const val = document.createElement('span'); val.className = 'val'; val.textContent = (S.brush * 100).toFixed(1) + '%';
+    inp.oninput = () => { S.brush = +inp.value; val.textContent = (S.brush * 100).toFixed(1) + '%'; localStorage.setItem('mapforge.brush', S.brush); draw2d(); };
+    r.title = 'Brush radius, as a share of the texture size';
+    r.append(lab, inp, val); wrap.appendChild(r);
+  }
+  if (m.picks.length) {
+    const sw = document.createElement('div'); sw.className = 'picks';
+    m.picks.forEach((c, i) => {
+      const b = document.createElement('button'); b.className = 'pick'; b.style.background = rgbToHex(...c); b.title = rgbToHex(...c) + ' · click to remove';
+      b.onclick = () => { m.picks.splice(i, 1); renderPicks(); changed(); };
+      sw.appendChild(b);
+    });
     wrap.appendChild(sw);
-  });
-  const none = !S.settings.metal.picks.length;
-  for (const row of document.querySelectorAll('[data-needs-picks]')) row.classList.toggle('off', none);
+  }
+  if (m.strokes.length) {
+    const st = document.createElement('div'); st.className = 'strokes';
+    const t = document.createElement('span'); t.textContent = `${m.strokes.length} brush stroke${m.strokes.length > 1 ? 's' : ''}`;
+    const undo = document.createElement('button'); undo.textContent = 'Undo'; undo.title = 'Remove the last stroke (Ctrl+Z)'; undo.onclick = undoStroke;
+    const clr = document.createElement('button'); clr.textContent = 'Clear'; clr.title = 'Remove every brush stroke of this material';
+    clr.onclick = () => { m.strokes = []; renderPicks(); changed(); };
+    st.append(t, undo, clr); wrap.appendChild(st);
+  }
+  const none = !m.picks.length;
+  for (const r of document.querySelectorAll('[data-needs-picks]')) r.classList.toggle('off', none && !m.strokes.length);
+  for (const r of document.querySelectorAll('[data-needs-model]')) r.classList.toggle('off', !viewer.hasModel);
 }
 
 function syncControls() {
@@ -338,11 +405,41 @@ function syncControls() {
   renderPicks();
 }
 
-function setPicking(on) {
-  S.picking = on && !!S.albedo;
-  cv.classList.toggle('picking', S.picking); $('view3d').classList.toggle('picking', S.picking);
-  const b = $('badge3d'); b.textContent = 'Click metal areas · Esc to stop'; b.classList.toggle('show', S.picking);
+function setTool(t) {
+  S.tool = t && S.albedo ? t : null;
+  if (!brushing()) cursor2d = null;
+  cv.classList.toggle('picking', S.tool === 'pick'); cv.classList.toggle('brush', brushing());
+  $('view3d').classList.toggle('picking', !!S.tool);
+  renderPicks(); draw2d();
+}
+
+// ---------- brush strokes (metal mask) ----------
+// A stroke is stored in the slot's settings (metal.strokes) as UV points, so it works at any resolution (D-016).
+let stroke = null;
+function beginStroke(slotId = null) {
+  stroke = { m: S.tool === 'paint' ? 1 : 0, r: S.brush, p: [], slot: slotId };
+  S.settings.metal.strokes.push(stroke);
+}
+/** Add a point; fill the gap to the last one with stamps a third of the radius apart if it is within `join`. */
+function strokePoint(uv, join) {
+  const p = stroke.p, n = p.length;
+  if (n) {
+    const du = uv.u - p[n - 2], dv = uv.v - p[n - 1], d = Math.hypot(du, dv), step = stroke.r / 3;
+    if (d < step * 0.5) return;
+    if (d <= join) for (let t = step; t < d; t += step) p.push(p[n - 2] + (du * t) / d, p[n - 1] + (dv * t) / d);
+  }
+  p.push(uv.u, uv.v);
+  changed();
+}
+function endStroke() {
+  if (!stroke) return;
+  delete stroke.slot;
+  stroke = null;
   renderPicks();
+}
+function undoStroke() {
+  if (!S.settings.metal.strokes.length) return;
+  S.settings.metal.strokes.pop(); renderPicks(); changed();
 }
 
 function addPick(uv) {
@@ -357,8 +454,32 @@ function addPick(uv) {
   renderPicks(); changed();
 }
 
+// ---------- model AO (baked on the GPU by the viewer, mixed in by the engine) ----------
+let bakeTimer = 0;
+function scheduleBakes(delay = 250) { clearTimeout(bakeTimer); bakeTimer = setTimeout(runBakes, delay); }
+/** Bake size: the texture's aspect, longest side 1024 at most (AO from the shape is soft, the engine scales it). */
+function bakeSize(a) { const k = Math.min(1, 1024 / Math.max(a.w, a.h)); return [Math.max(1, Math.round(a.w * k)), Math.max(1, Math.round(a.h * k))]; }
+/** Bake every textured slot whose model, size or reach changed since its last bake. */
+function runBakes() {
+  clearTimeout(bakeTimer);
+  if (!viewer.hasModel) return;
+  for (const sl of S.slots) {
+    if (!sl.albedo || !(sl.settings.ao.model > 0)) continue;
+    const [w, h] = bakeSize(sl.albedo), key = `${S.modelSerial}:${w}x${h}:${sl.settings.ao.reach}`;
+    if (sl.bakeKey === key) continue;
+    sl.bakeKey = key;
+    try {
+      const t0 = performance.now(), ao = viewer.bakeAO(sl.id, w, h, { reach: sl.settings.ao.reach });
+      worker.postMessage({ type: 'modelAO', slot: sl.id, ao }, ao ? [ao.data.buffer, ao.cover.buffer] : []);
+      requestPreview(sl);
+      status(`Model AO baked${S.slots.length > 1 ? ' for ' + sl.name : ''} · ${Math.round(performance.now() - t0)} ms`);
+    } catch (err) { toast('Could not bake the model AO: ' + (err.message || err), true); }
+  }
+}
+
 let changeRaf = 0;
 function changed() {
+  scheduleBakes();
   if (changeRaf) return;
   changeRaf = requestAnimationFrame(() => { changeRaf = 0; requestPreview(); draw2d(); });
 }
@@ -465,12 +586,12 @@ $('btnCopyAll').onclick = () => {
   const src = cur().settings;
   for (const sl of S.slots) {
     if (sl === cur()) continue;
-    const picks = sl.settings.metal.picks; // picked colors belong to each texture
+    const { picks, strokes } = sl.settings.metal; // picked colors and brush strokes belong to each texture
     sl.settings = withDefaults(JSON.parse(JSON.stringify(src)));
-    sl.settings.metal.picks = picks;
+    Object.assign(sl.settings.metal, { picks, strokes });
     requestPreview(sl);
   }
-  toast(`Settings copied to ${S.slots.length - 1} material${S.slots.length > 2 ? 's' : ''} (metal colors kept).`);
+  toast(`Settings copied to ${S.slots.length - 1} material${S.slots.length > 2 ? 's' : ''} (metal colors and brush strokes kept).`);
 };
 
 async function openModel(src) {
@@ -484,7 +605,9 @@ async function openModel(src) {
       info = viewer.loadOBJ(typeof src === 'string' ? await T.core.invoke('read_text', { path: src }) : await src.text());
     }
     S.modelName = name;
+    S.modelSerial++;
     setSlots(info.slots);
+    scheduleBakes(50);
     const mb = $('shapeSeg').querySelector('[data-shape=model]');
     mb.disabled = false; mb.title = name;
     for (const x of $('shapeSeg').children) x.classList.toggle('on', x === mb);
@@ -658,6 +781,7 @@ $('exGo').onclick = async () => {
   const jobs = [...$('exSlots').querySelectorAll('input[data-slot]')].map((inp) => ({ sl: slotById(inp.dataset.slot), name: inp.value.trim() }));
   const unity = $('exUnity').checked, overwrite = $('exOverwrite').checked;
   let written = 0, skipped = 0, mats = 0, noAlbedo = 0;
+  runBakes(); // a reach change may still be waiting for its bake
   try {
     for (let n = 0; n < jobs.length; n++) {
       const { sl } = jobs[n], name = jobs[n].name || baseName(sl.albedo.name);
@@ -761,8 +885,9 @@ window.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (e.ctrlKey && k === 'o') { e.preventDefault(); browseTexture(); }
   else if (e.ctrlKey && k === 'e') { e.preventDefault(); openExport(); }
-  else if (!e.ctrlKey && k === 'p') setPicking(!S.picking);
-  else if (k === 'escape') { if (!$('exportModal').hidden) { if (!exporting) $('exportModal').hidden = true; } else setPicking(false); }
+  else if (e.ctrlKey && k === 'z') { e.preventDefault(); undoStroke(); }
+  else if (!e.ctrlKey && TOOLS.some((t) => t.key.toLowerCase() === k)) { const t = TOOLS.find((x) => x.key.toLowerCase() === k).id; setTool(S.tool === t ? null : t); }
+  else if (k === 'escape') { if (!$('exportModal').hidden) { if (!exporting) $('exportModal').hidden = true; } else setTool(null); }
 });
 
 buildTabs();
@@ -774,4 +899,4 @@ draw2d();
 initSplitter();
 
 // Test hook for headless checks in a plain browser (no Tauri).
-if (!IS_TAURI) window.__mapforge = { S, openTexture, openModel, routeOpen, addPick, selectSlot, viewer };
+if (!IS_TAURI) window.__mapforge = { S, openTexture, openModel, routeOpen, addPick, selectSlot, setTool, viewer, worker };

@@ -38,7 +38,10 @@ Every step below runs per material slot; worker messages and viewer textures are
 4. **Show**: the viewer gets albedo / normal / ORM textures (`MeshStandardMaterial`) or a single map (unlit);
    the 2D view draws the selected tab's buffer.
 5. **Pick metal**: click on the 2D view (canvas → UV) or the 3D view (raycast → UV) → 3×3 average of the
-   full-size albedo → `S.settings.metal.picks`.
+   full-size albedo → `S.settings.metal.picks`. **Paint / erase**: drags add UV points to
+   `S.settings.metal.strokes`; the engine paints them over the color mask (D-016).
+5b. **Model AO**: with a model loaded, `runBakes` calls `viewer.bakeAO(slot)` (GPU) → `{type:'modelAO'}` → the
+   worker pads seams and gives it to the slot's generators, which multiply it into AO (D-017).
 6. **Export**: `{type:'export', settings, pipeline}` → the worker builds a new generator at full size and
    `packOutput` for each output of `PIPELINES[pipeline]` → `invoke('save_png', raw, {headers: x-path, x-format})`.
 7. **Unity files** (option): per map `textureMeta` (GUID reused from an existing .meta), then `materialYAML`
@@ -47,7 +50,7 @@ Every step below runs per material slot; worker messages and viewer textures are
 ## State (`S` in app.js)
 `slots[] {id, name, albedo, settings, preview}` (one per model material, D-013), `active`; `S.albedo`, `S.settings`,
 `S.preview` are getters on the active slot. `preview {w, h, albedo, height, normal, ao, rough, smooth, metal, orm}`.
-Also `pipeline`, `tab`, `view3d` ('lit' | 'map'), `previewSize`, `picking`, `modelName`,
+Also `pipeline`, `tab`, `view3d` ('lit' | 'map'), `previewSize`, `tool` (null | pick | paint | erase), `brush`, `modelSerial`, `modelName`,
 `view {zoom, x, y, fit}` (2D view), `exportFolder`.
 
 ## File layout

@@ -40,9 +40,13 @@ Supported inputs: textures `png jpg jpeg tga bmp` (`TEX_EXTS` in app.js), models
 | `normalFromHeight(h,w,h,p,wrap)` | RGBA8 tangent normal, OpenGL, resolution-independent strength |
 | `aoFromHeight(h,w,h,p,wrap)` | AO 0–1 from cavities at two scales |
 | `metalMask(rgba,w,h,p)` | 0–1 mask by OKLab distance to `p.picks` |
+| `paintStrokes(mask,w,h,strokes,wrap)` | Brush strokes over a mask, in place (D-016) |
+| `resampleGray({data,w,h},w,h)` | Bilinear resize of a gray map |
+| `dilate(gray,cover,w,h,passes)` | Pad uncovered texels from neighbours (UV seams) |
+| `combineAO(tex,model,n,amount)` | Texture AO × model AO |
 | `roughnessMap(lum,ao,mask,n,p,metal)` / `metallicMap(mask,n,metal)` | Final roughness / metallic |
 | `DEFAULTS`, `withDefaults(partial)` | Settings shape and safe merge (presets, junk dropped) |
-| `class MapGenerator` | `update(settings) → {height, normal, ao, mask, rough, metal, changed}` with a stage cache |
+| `class MapGenerator` | `update(settings) → {height, normal, aoTex, ao, color, mask, rough, metal, changed}` with a stage cache; `setModelAO({data,w,h}|null)` |
 | `PIPELINES` | Unity material → list of outputs |
 | `OUTPUTS` | Output → `suffix`, `format`, import `hint` |
 | `packOutput(id,maps)` | → `{format, data}` for export |
@@ -64,13 +68,13 @@ Supported inputs: textures `png jpg jpeg tga bmp` (`TEX_EXTS` in app.js), models
 
 ## Worker (`src/worker.js`)
 One `MapGenerator` per material slot. Messages in (all carry `slot`): `albedo {rgba,w,h,previewSize}`, `drop`,
-`preview {settings}`, `export {settings,pipeline}`. Out (all carry `slot`): `albedoReady {w,h,rgba|null}`,
+`preview {settings}`, `export {settings,pipeline}`, `modelAO {ao: {data,cover,w,h}|null}` (dilated, kept across albedo changes). Out (all carry `slot`): `albedoReady {w,h,rgba|null}`,
 `preview {w,h,changed[], skipped?, height?, normal?, ao?, rough?, smooth?, metal?, orm?}`, `export {w,h,files[{id,format,data}]}`, `error {message}`.
 
 ## 3D viewer (`src/viewer3d.js`)
 `createViewer(canvas, {background})` → `loadOBJ(text)` / `loadFBX(arrayBuffer)` → `{meshes, hasUV}`, `setShape('model'|'sphere'|'cube'|'plane'|'cylinder')`,
 `DEFAULT_SLOT`, `setActiveSlot(id)`, `clearSlots()`, `setAlbedo(id,…)`, `setNormal(id,rgba,w,h,isDirectX)`, `setORM(id,…)`, `setSingle(id,…)`, `setView('lit'|'albedo'|other)`, `setRepeat`,
-`setLight(azimuth, elevation)`, `setEnvironment(intensity)`, `resetCamera`, `pick(clientX, clientY) → {u,v,slot}|null`. `loadOBJ`/`loadFBX` also return `slots [{id,name}]`.
+`setLight(azimuth, elevation)`, `setEnvironment(intensity)`, `resetCamera`, `pick(clientX, clientY) → {u,v,slot}|null`, `setOrbit(on)`, `bakeAO(slotId,w,h,{reach,dirs,depthSize}) → {data,cover,w,h}|null` (D-017, `sphereDirs`, `BAKE_VS/FS`). `loadOBJ`/`loadFBX` also return `slots [{id,name}]`.
 Internal `slot(id)` (lit + flat material and textures per slot), `syncSlot`, `useModel(object3d)` centres / scales any loaded model, assigns material slots and shows it (reuse it for new formats); `EMPTY_PNG` answers FBX texture requests; `makeTexture(rgba,w,h,srgb)` flips rows (image top-down → texture v up); `fitCamera` frames the object for any aspect.
 
 ## App (`src/app.js`) – reusable helpers
@@ -92,10 +96,12 @@ Internal `slot(id)` (lit + flat material and textures per slot), `syncSlot`, `us
 | `readRGBA(src)` | Path (Tauri) or File (browser) → `{w,h,rgba}` |
 | `toArrayBuffer(buf)` | Binary IPC answer → ArrayBuffer |
 | `openTexture(src, slot)`, `openModel`, `routeOpen(list)` | Loading by extension (models first, then textures; OBJ as text, FBX as bytes) |
-| `uvAt2d`, `addPick`, `setPicking` | Metal picking |
+| `uvAt2d`, `addPick`, `TOOLS`, `setTool(t)`, `brushing()` | Metal tools (pick / paint / erase); hint under the buttons |
+| `beginStroke`, `strokePoint(uv, join)`, `endStroke`, `undoStroke` | Brush strokes (D-016) |
+| `scheduleBakes`, `runBakes`, `bakeSize` | Model AO bakes per slot, keyed on model / size / reach (D-017) |
 | `outputLines(list, name)` | Renders the output file list with Unity hints (sidebar and export dialog) |
 | `rawBody(w,h,data)` | `[w][h][bytes]` body for `save_png` |
 | `toast`, `status` | Messages |
 
 ## UI patterns (styles.css)
-`.card`, `.section`, `.seg`, `.srow`, `.mat` (list row with thumbnail), `.splitter`, `.spinner` (shown inside any element with `.loading`), `[hidden]` is `!important`.
+`.card`, `.section`, `.seg`, `.srow`, `.tools` + `.tool-hint` (tool buttons and their instructions), `.strokes`, `.mat` (list row with thumbnail), `.splitter`, `.spinner` (shown inside any element with `.loading`), `[hidden]` is `!important`.
