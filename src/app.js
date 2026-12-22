@@ -1,6 +1,7 @@
 // MapForge UI: owns state S and the DOM. Map math lives in engine.js (run in worker.js); 3D in viewer3d.js.
 import { DEFAULTS, withDefaults, PIPELINES, OUTPUTS, baseName, rgbToHex, matchSlot, exportNames } from './engine.js';
 import { createViewer, DEFAULT_SLOT } from './viewer3d.js';
+import { newGuid, metaGuid, textureMeta, materialMeta, materialYAML, hasMaterial } from './unity.js';
 
 const T = window.__TAURI__;
 const IS_TAURI = !!(T && T.core);
@@ -254,6 +255,11 @@ function outputLines(list, name) {
     li.append(b, document.createElement('br'), hint);
     list.appendChild(li);
   }
+}
+function addLine(list, file, hint) {
+  const li = document.createElement('li'), b = document.createElement('b'), h = document.createElement('span');
+  b.textContent = file; h.textContent = hint;
+  li.append(b, document.createElement('br'), h); list.appendChild(li);
 }
 function renderOutputs() { outputLines($('outList'), S.albedo ? baseName(S.albedo.name) : ''); }
 
@@ -570,13 +576,16 @@ function openExport() {
     const lab = document.createElement('label'); lab.textContent = list.length > 1 ? `Name · ${sl.name}` : 'Name';
     const inp = document.createElement('input'); inp.spellcheck = false; inp.value = name; inp.dataset.slot = sl.id;
     const ul = document.createElement('ul'); ul.className = 'outputs files';
-    inp.oninput = () => outputLines(ul, inp.value);
-    outputLines(ul, name);
+    const lines = () => { outputLines(ul, inp.value); if ($('exUnity').checked && hasMaterial(S.pipeline)) addLine(ul, inp.value + '.mat', `${PIPELINES[S.pipeline].label} material, maps linked`); };
+    inp.oninput = lines; inp._lines = lines;
+    lines();
     f.append(lab, inp, ul); box.appendChild(f);
   }
   $('exportModal').hidden = false;
 }
 $('btnExport').onclick = openExport;
+$('exUnity').onchange = () => { for (const inp of $('exSlots').querySelectorAll('input[data-slot]')) inp._lines(); localStorage.setItem('mapforge.unityFiles', $('exUnity').checked ? '1' : '0'); };
+$('exUnity').checked = localStorage.getItem('mapforge.unityFiles') !== '0';
 $('exCancel').onclick = () => { if (!exporting) $('exportModal').hidden = true; };
 $('exPick').onclick = async () => { const d = await T.dialog.open({ directory: true, defaultPath: S.exportFolder || undefined }); if (d) { S.exportFolder = d; $('exFolder').value = d; } };
 
@@ -606,11 +615,49 @@ function download(name, w, h, f) {
   c.toBlob((b) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); });
 }
 
+// ---------- Unity files (.meta + material) ----------
+const guid = () => newGuid(crypto.getRandomValues(new Uint8Array(16)));
+const exists = (path) => (IS_TAURI ? T.core.invoke('file_exists', { path }) : Promise.resolve(false));
+const readGuid = async (metaPath) => ((await exists(metaPath)) ? metaGuid(await T.core.invoke('read_text', { path: metaPath })) : null);
+
+/** Text file: written in the app, downloaded in a plain browser. */
+async function writeText(folder, file, text) {
+  if (!IS_TAURI) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text])); a.download = file; a.click(); return; }
+  await T.core.invoke('write_text', { path: folder + sep(folder) + file, text });
+}
+
+/**
+ * Write the .meta of one exported map, keeping the GUID of a .meta that is already there (so materials that
+ * use the file stay linked). Returns the GUID. A map that was skipped keeps its .meta untouched.
+ */
+async function writeTextureMeta(folder, file, id, w, h, skippedPng) {
+  const metaPath = folder + sep(folder) + file + '.meta';
+  const old = IS_TAURI ? await readGuid(metaPath) : null;
+  if (skippedPng && old) return old;
+  const g = old || guid();
+  await writeText(folder, file + '.meta', textureMeta(g, id, w, h));
+  return g;
+}
+
+/** GUID of the albedo: from its .meta, or a new .meta when the albedo sits in the export folder. Else null. */
+async function albedoGuid(sl, folder) {
+  const p = sl.albedo.path;
+  if (!IS_TAURI || !p) return null;
+  const old = await readGuid(p + '.meta');
+  if (old) return old;
+  const same = (x) => x.replace(/[\\/]+$/, '').replace(/\//g, '\\').toLowerCase(); // Windows paths
+  if (same(dirOf(p)) !== same(folder)) return null;
+  const g = guid();
+  await T.core.invoke('write_text', { path: p + '.meta', text: textureMeta(g, 'albedo', sl.albedo.w, sl.albedo.h) });
+  return g;
+}
+
 $('exGo').onclick = async () => {
   const folder = $('exFolder').value.trim();
   if (IS_TAURI && !folder) { toast('Choose a folder first.', true); return; }
   const jobs = [...$('exSlots').querySelectorAll('input[data-slot]')].map((inp) => ({ sl: slotById(inp.dataset.slot), name: inp.value.trim() }));
-  let written = 0, skipped = 0;
+  const unity = $('exUnity').checked, overwrite = $('exOverwrite').checked;
+  let written = 0, skipped = 0, mats = 0, noAlbedo = 0;
   try {
     for (let n = 0; n < jobs.length; n++) {
       const { sl } = jobs[n], name = jobs[n].name || baseName(sl.albedo.name);
@@ -621,18 +668,36 @@ $('exGo').onclick = async () => {
       });
       exportResolve = null;
       if (!result) return;
+      const guids = {};
       for (const f of result.files) {
         const file = name + OUTPUTS[f.id].suffix + '.png';
-        if (!IS_TAURI) { download(file, result.w, result.h, f); written++; continue; }
-        const path = folder + sep(folder) + file;
-        if (!$('exOverwrite').checked && await T.core.invoke('file_exists', { path })) { skipped++; continue; }
-        await T.core.invoke('save_png', rawBody(result.w, result.h, f.data), { headers: { 'x-path': encodeURIComponent(path), 'x-format': f.format } });
-        written++;
+        let skip = false;
+        if (!IS_TAURI) download(file, result.w, result.h, f);
+        else {
+          const path = folder + sep(folder) + file;
+          skip = !overwrite && await T.core.invoke('file_exists', { path });
+          if (!skip) await T.core.invoke('save_png', rawBody(result.w, result.h, f.data), { headers: { 'x-path': encodeURIComponent(path), 'x-format': f.format } });
+        }
+        if (skip) skipped++; else written++;
+        if (unity) guids[f.id] = await writeTextureMeta(folder, file, f.id, result.w, result.h, skip);
+      }
+      if (unity && hasMaterial(S.pipeline)) {
+        guids.albedo = await albedoGuid(sl, folder);
+        if (!guids.albedo) noAlbedo++;
+        const mat = name + '.mat';
+        if (overwrite || !(await exists(folder + sep(folder) + mat))) {
+          const matGuid = (IS_TAURI && await readGuid(folder + sep(folder) + mat + '.meta')) || guid();
+          await writeText(folder, mat, materialYAML(S.pipeline, name, guids));
+          await writeText(folder, mat + '.meta', materialMeta(matGuid));
+          mats++;
+        }
       }
     }
     S.exportFolder = folder;
     $('exportModal').hidden = true;
-    toast(`Exported ${written} map${written === 1 ? '' : 's'}` + (skipped ? ` · ${skipped} skipped (already exist)` : '') + '.');
+    toast(`Exported ${written} map${written === 1 ? '' : 's'}` + (mats ? ` and ${mats} material${mats === 1 ? '' : 's'}` : '')
+      + (skipped ? ` · ${skipped} skipped (already exist)` : '') + '.'
+      + (noAlbedo ? ' The albedo is in another folder without a .meta: assign Base Map in Unity.' : ''), noAlbedo > 0);
   } catch (err) { toast('Export failed: ' + (err.message || err), true); }
   finally { setExporting(null); }
 };
