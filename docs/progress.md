@@ -1,11 +1,21 @@
 # Progress
 
-_Last updated: 2026-12-22 · Version: 0.2.0 (user tested it, feedback below) (FBX import; released automatically by CI on merge, D-011)_
+_Last updated: 2026-12-22 · Version: 0.3.0 (submeshes, export spinner, splitter; released by CI on merge, D-011)_
 
 ## State
 v0.1.0 is released; v0.2.0 adds FBX. Both are checked in a headless browser (Chromium + SwiftShader, no Tauri): texture and OBJ
 loading, live preview of every map, metal picking, preset buttons and the export pipeline in the worker.
 The Windows build runs in CI on the pull request. Not yet tried by the user on Windows.
+
+## Done (v0.3.0)
+- Models with several submeshes / materials: one slot per material (by name). Each slot has its own texture,
+  sliders, metal colors and preview; the Materials list (left) selects the slot the sliders edit. Dropping or
+  opening several textures assigns each to the material whose name it contains, else to an empty one.
+  "Copy settings to all" copies the sliders (not the metal colors). Clicking metal on another material in
+  3D switches to it. Export writes every textured material, one name per material (slot name added on clashes).
+- Export shows a spinner and "Exporting n/m…" on the dialog button and a spinner on the toolbar button.
+- Draggable splitter between the 3D view and the texture view (remembered; double-click resets).
+- Checked headless: 2-material OBJ with 2 textures matched by name, export of 8 maps, FBX single material.
 
 ## Done (v0.2.0)
 - FBX import (binary, zlib-compressed binary and ASCII), through three.js `FBXLoader`. The file's materials
@@ -35,16 +45,10 @@ The Windows build runs in CI on the pull request. Not yet tried by the user on W
   textures give flat maps.
 - The preview approximates Unity's lighting (three.js MeshStandardMaterial, room environment), it is not identical.
 - Height is not shown as displacement in 3D (only through the normal map).
-- One material per model.
+- Presets save and load the selected material's settings only.
 
 ## Next steps
-User feedback 2026-12-22 on v0.2.0: "it's great". Do these in the next phase, not before:
-1. Export feedback: show a spinning spinner on or next to the Export button while it works (today it only
-   changes the text to "Exporting…").
-2. Draggable splitter between the 3D view and the 2D texture view, so the space can be shared as wanted.
-
-Then:
-3. Try FBX files from the Asset Store (multi-material, skinned, embedded textures) and fix what breaks.
-4. v2: AO baked from the model's geometry (ray casting in UV space).
-5. v2: write Unity `.meta` files (import settings) and / or a `.mat` for the chosen pipeline.
-6. Brush to paint the metal mask by hand (decided later by the user).
+1. Try more real Store FBX files with several materials (user tests single-material Store FBX fine).
+2. v2: AO baked from the model's geometry (ray casting in UV space).
+3. v2: write Unity `.meta` files (import settings) and / or a `.mat` for the chosen pipeline.
+4. Brush to paint the metal mask by hand (decided later by the user).

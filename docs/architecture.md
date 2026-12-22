@@ -25,6 +25,8 @@ MapForge.exe (Rust, Tauri 2)           WebView2 window (src/)
 | Markup / style | `src/index.html`, `src/styles.css` | Layout, import map for three, dark theme via CSS variables | Inline colors outside variables |
 
 ## Data flow
+Every step below runs per material slot; worker messages and viewer textures are keyed by slot id.
+
 1. **Load texture**: path → `invoke('load_image')` → `[w u32][h u32][rgba…]`. Browser: `createImageBitmap`.
    `S.albedo = {rgba, w, h, name, path}`.
 2. **To the worker**: `{type:'albedo'}` with the full RGBA and `previewSize`. The worker keeps the full image
@@ -40,8 +42,9 @@ MapForge.exe (Rust, Tauri 2)           WebView2 window (src/)
    `packOutput` for each output of `PIPELINES[pipeline]` → `invoke('save_png', raw, {headers: x-path, x-format})`.
 
 ## State (`S` in app.js)
-`settings` (see `DEFAULTS` in engine.js), `pipeline`, `albedo`, `preview {w, h, albedo, height, normal, ao,
-rough, smooth, metal, orm}`, `tab`, `view3d` ('lit' | 'map'), `previewSize`, `picking`, `modelName`,
+`slots[] {id, name, albedo, settings, preview}` (one per model material, D-013), `active`; `S.albedo`, `S.settings`,
+`S.preview` are getters on the active slot. `preview {w, h, albedo, height, normal, ao, rough, smooth, metal, orm}`.
+Also `pipeline`, `tab`, `view3d` ('lit' | 'map'), `previewSize`, `picking`, `modelName`,
 `view {zoom, x, y, fit}` (2D view), `exportFolder`.
 
 ## File layout
