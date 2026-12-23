@@ -1,11 +1,11 @@
 # Progress
 
-_Last updated: 2026-12-22 · Version: 0.5.0 (metal brush, model AO, metal tools hint; released by CI on merge, D-011)_
+_Last updated: 2026-12-23 · Version: 0.5.0 (released) · Status: finished, closed by the user_
 
 ## State
-v0.1.0 is released; v0.2.0 adds FBX. Both are checked in a headless browser (Chromium + SwiftShader, no Tauri): texture and OBJ
-loading, live preview of every map, metal picking, preset buttons and the export pipeline in the worker.
-The Windows build runs in CI on the pull request. Not yet tried by the user on Windows.
+**Finished.** The user closed the project on 2026-12-23 after using v0.5.0 on Windows with real Store models
+and Unity: maps, model AO, metal brush and the Unity .meta / material export all work as intended. Every
+release (v0.1.0 to v0.5.0) is published by CI. Reopen only for new bugs, UX fixes or new features.
 
 ## Done (v0.5.0)
 - Metal tools: Pick color / Paint / Erase buttons with the instructions shown right under them while a tool is
@@ -72,7 +72,7 @@ The Windows build runs in CI on the pull request. Not yet tried by the user on W
 - Presets save and load the selected material's settings only.
 
 ## Next steps
-1. User check of v0.5.0: brush on the model and texture, model AO on a real Store model.
-2. Possible: brush outline in the 3D view (only the 2D view shows it now).
-3. Possible: model AO for UVs outside 0–1 (tiling UVs are baked as they are; they overlap now).
-4. Try more real Store FBX files with several materials.
+None planned. Backlog, only if the user reopens the project:
+- Brush outline in the 3D view (only the 2D view shows it now).
+- Model AO for UVs outside 0–1 (tiling UVs are baked as they are; they overlap now).
+- Odd cases from more Store FBX files with several materials, if they show up.
