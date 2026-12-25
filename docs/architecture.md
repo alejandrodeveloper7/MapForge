@@ -60,7 +60,8 @@ src/vendor/three/  three.module.js, three.core.js, LICENSE, addons/{loaders,cont
 src-tauri/      Cargo.toml, Cargo.lock, build.rs, tauri.conf.json, windows-app-manifest.xml, capabilities/, icons/, src/main.rs
 tests/          engine.test.mjs (procedural textures, no fixtures), unity.test.mjs
 packaging/      README.txt (goes into the zip)
-docs/           progress, decisions, architecture, catalog, mistakes; screenshot.png (README hero image)
+docs/           progress, decisions, architecture, catalog, mistakes; screenshot.png (app screenshot);
+                images/before-after.png + images/turntable.gif (README showcase, D-020)
 LICENSE         MIT (D-019)
 README.md       public page for users: screenshot, features, how it works, building from source
 scripts/        cross-windows-gnu.toml (emergency local cross build, see HueGroups D-012)
