@@ -114,3 +114,14 @@ after visible UI changes. Rejected: a Windows capture by hand (not reproducible 
 The owner's choice for the public repo: anyone may use, change and sell the code if the copyright notice stays.
 Copyright holder is the GitHub user `alejandrodeveloper7`. `LICENSE` at the root, `license = "MIT"` in Cargo.toml.
 three.js keeps its own MIT notice in `src/vendor/three/LICENSE`.
+
+**D-020 · 2026-12-25 · README showcase images rendered headless and composed in Python**
+`before-after.png` (base texture only → the generated maps → the result) opens the README, in the same card
+style as HueGroups' before/after image; `turntable.gif` shows the crate turning with the base texture only
+next to the same view with MapForge's maps. Both use the procedural test textures (no third-party assets) and
+come from the browser build in headless Chromium: the 3D pane is made full-window, the view is set with
+mouse drags and the wheel, frames are read from the WebGL canvas, and the "base texture only" pass drops the
+normal and ORM textures in the viewer (`setNormal` / `setORM` with null). Pillow lays out the cards, ffmpeg
+builds the GIF (palette per run, 780 px wide, about 3.5 MB) and an MP4 for other uses.
+Rejected: a screen recording of the whole app (small model, busy frame) and a light sweep only (the change
+was too subtle to read in a GIF).
