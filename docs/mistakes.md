@@ -29,6 +29,12 @@ Shown as a material called "__DEFAULT". Names starting with `__` are displayed a
 stretched over the whole 3D view. Search styles.css (and the catalog's UI patterns) before adding a class. The
 badge is gone: tool instructions now sit under the tool buttons.
 
+**M-008 · A test texture with built-in artifacts used for the README screenshot**
+The first screenshot's plate texture faked baked light with a rotated gradient; the rotation left black
+corners with straight edges, which showed as dark triangles on the crate and diagonal lines in the normal map
+(the app was right to turn them into relief). Check a texture for artifacts before using it in a showcase;
+fake lighting with a full-frame gradient that needs no rotation.
+
 ## Inherited from HueGroups (same stack)
 - Build with MSVC on CI so `WebView2Loader.dll` is linked statically (HueGroups M-003).
 - FileDescription is only set by the rcedit step in CI; tauri-build ignores it (HueGroups M-005).
