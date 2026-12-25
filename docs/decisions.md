@@ -102,3 +102,9 @@ sums cosine-weighted visibility. Occluders beyond "reach" fade out so a big mode
 The worker pads seams (`dilate`) and the engine multiplies it into AO (`combineAO`), resampled to any size.
 Rejected: CPU ray casting in the worker (needs a BVH, seconds to minutes on Store models) and three.js
 addons (no AO baker ships with three.js). Needs float render targets (EXT_color_buffer_float), which WebView2 has.
+
+**D-018 · 2026-12-25 · README screenshot taken headless, stored in `docs/`**
+The public README opens with `docs/screenshot.png` (2880×1720): a 2-material crate OBJ with wood and metal-plate
+textures, one plate color picked as metal, Lit view, Normal tab. Taken in headless Chromium (SwiftShader) at
+device scale 2 from the browser build, with the status bar text set to a neutral line. Retake it the same way
+after visible UI changes. Rejected: a Windows capture by hand (not reproducible from here).
