@@ -8,7 +8,15 @@ It is made for 3D artists, modelers and indie developers who work with Asset Sto
 
 **Download:** get the latest `MapForge-<version>-portable-win64.zip` (about 2.6 MB) from [Releases](../../releases), unzip it and run `MapForge.exe`. There is nothing to install, and the app works offline.
 
-## Features
+## Highlights
+
+- **Unity materials, ready to use:** export writes every texture with its `.meta` import settings and a `.mat` material with all the maps linked, for URP Lit, Built-in Standard or HDRP Lit.
+- **Live preview on your own model:** OBJ or FBX, with a separate texture and settings for each material of the model.
+- **Ambient occlusion from the geometry:** contact shadows baked on the GPU from the model's shape and added to the texture's AO.
+- **Metal where you want it:** pick a color, or paint and erase metal with a brush on the texture or right on the 3D model.
+- **Portable and offline:** one small .exe, no install and no account. It fits on any USB stick.
+
+## All features
 
 - **PBR maps from one texture**, all updated live as you move the sliders:
   - Height, built from fine, medium and large detail, with an option that removes light and shadows baked into the photo.
@@ -70,3 +78,7 @@ Requirements: Windows 10 or 11 with Microsoft Edge WebView2, which Windows 11 al
 The frontend needs no build step. You can also try the interface in a browser by serving the `src` folder with any static server (for example `python -m http.server` inside `src`). In the browser, files are downloaded instead of written to a folder.
 
 To run the tests, use `npm test` with Node 22. There is nothing to install.
+
+## License
+
+MapForge is released under the [MIT License](LICENSE). It includes [three.js](https://threejs.org), also under the MIT License (`src/vendor/three/LICENSE`).

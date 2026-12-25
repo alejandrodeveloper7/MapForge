@@ -11,6 +11,8 @@ release (v0.1.0 to v0.5.0) is published by CI. Reopen only for new bugs, UX fixe
 - The repo is public: README written for users (screenshot at the top, features, how it works, building from
   source). Developer notes stay in `CLAUDE.md` and `docs/`. Screenshot `docs/screenshot.png`, taken headless (D-018).
   Docs reworded to read well publicly (no personal details or quotes).
+- README: five highlights at the top, the full list under "All features"; screenshot retaken with a clean
+  test texture (M-008). MIT license added (D-019).
 
 ## Done (v0.5.0)
 - Metal tools: Pick color / Paint / Erase buttons with the instructions shown right under them while a tool is
