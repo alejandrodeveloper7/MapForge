@@ -1,11 +1,15 @@
 # Progress
 
-_Last updated: 2026-12-23 · Version: 0.5.0 (released) · Status: finished, closed by the user_
+_Last updated: 2026-12-25 · Version: 0.5.0 (released) · Status: finished, closed by the user_
 
 ## State
 **Finished.** The user closed the project on 2026-12-23 after using v0.5.0 on Windows with real Store models
 and Unity: maps, model AO, metal brush and the Unity .meta / material export all work as intended. Every
 release (v0.1.0 to v0.5.0) is published by CI. Reopen only for new bugs, UX fixes or new features.
+
+## Done after v0.5.0 (docs only)
+- The repo is public now: README rewritten for the repo page (screenshot at the top, features, how it works,
+  layout, releases, build, tests). Screenshot `docs/screenshot.png`, taken headless (D-018).
 
 ## Done (v0.5.0)
 - Metal tools: Pick color / Paint / Erase buttons with the instructions shown right under them while a tool is
