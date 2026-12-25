@@ -106,6 +106,11 @@ addons (no AO baker ships with three.js). Needs float render targets (EXT_color_
 
 **D-018 · 2026-12-25 · README screenshot taken headless, stored in `docs/`**
 The public README opens with `docs/screenshot.png` (2880×1720): a 2-material crate OBJ with wood and metal-plate
-textures, one plate color picked as metal, Lit view, Normal tab. Taken in headless Chromium (SwiftShader) at
+textures (procedural test textures, no third-party assets; see M-008), one plate color picked as metal, Lit view, Normal tab. Taken in headless Chromium (SwiftShader) at
 device scale 2 from the browser build, with the status bar text set to a neutral line. Retake it the same way
 after visible UI changes. Rejected: a Windows capture by hand (not reproducible from here).
+
+**D-019 · 2026-12-25 · MIT license**
+The owner's choice for the public repo: anyone may use, change and sell the code if the copyright notice stays.
+Copyright holder is the GitHub user `alejandrodeveloper7`. `LICENSE` at the root, `license = "MIT"` in Cargo.toml.
+three.js keeps its own MIT notice in `src/vendor/three/LICENSE`.
