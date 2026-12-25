@@ -14,8 +14,8 @@ A map shown with `MeshBasicMaterial` as a linear texture gets sRGB-encoded and t
 looks brighter than the file. Single-map views use an sRGB texture and `toneMapped: false`.
 
 **M-004 · Release depended on pushing a tag**
-The first workflow (copied from HueGroups) only published on a pushed `vX.Y.Z` tag, but Claude sessions cannot
-push tags (HTTP 403), so v0.1.0 was merged and never released. Fixed by D-011: CI creates the tag itself.
+The first workflow (copied from HueGroups) only published on a pushed `vX.Y.Z` tag, but the development environment
+could not push tags, so v0.1.0 was merged and never released. Fixed by D-011: CI creates the tag itself.
 
 **M-005 · `[hidden]` lost against a class with `display`**
 `.card { display: flex }` beat `[hidden] { display: none }` (same specificity, later rule), so the Materials card

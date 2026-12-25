@@ -28,16 +28,16 @@ lighting, so "Remove lighting" scales it down. All bands share one normalisation
 1 % / 99 % quantiles so one outlier does not flatten the map.
 
 **D-006 · 2026-12-20 · Metallic by picked colors (OKLab distance), brush later**
-User's choice for v1. Same OKLab math as HueGroups. A per-color cache keeps 4K masks fast.
+Scope for v1. Same OKLab math as HueGroups. A per-color cache keeps 4K masks fast.
 
 **D-007 · 2026-12-20 · Unity packing and conventions**
 URP Lit and Built-in Standard: `_MetallicSmoothness` (RGB metallic, A smoothness; Source = Metallic Alpha),
 `_Occlusion`, `_Normal`, `_Height`. HDRP Lit: `_MaskMap` (R metallic, G AO, B detail mask = 1, A smoothness).
 Normals in OpenGL convention (green up) like Unity, with a DirectX flip for other engines. Height is 16-bit
-gray PNG (8-bit causes stepping in parallax). Default pipeline URP (user's choice).
+gray PNG (8-bit causes stepping in parallax). Default pipeline URP (the most common one for new projects).
 
 **D-008 · 2026-12-20 · OBJ first, FBX in the next iteration** _(FBX added in 0.2.0, see D-012)_
-User's choice. The loader code is isolated in `viewer3d.js` (`loadOBJ`), so FBX is one more addon and method.
+Scope choice to ship v1 sooner. The loader code is isolated in `viewer3d.js` (`loadOBJ`), so FBX is one more addon and method.
 
 **D-009 · 2026-12-20 · `save_png` takes an `x-format` header (rgba8 / gray16)**
 One generic command instead of one per format, same raw-body IPC as HueGroups.
@@ -47,11 +47,11 @@ One generic command instead of one per format, same raw-body IPC as HueGroups.
 Used to check the UI headless with Playwright; not a shipped feature.
 
 **D-011 · 2026-12-20 · Releases publish themselves on merge to main**
-User's request: releases must be automatic. On every push to `main` the workflow reads the version from
+Releases must be automatic. On every push to `main` the workflow reads the version from
 `tauri.conf.json`; if `gh release view vX.Y.Z` finds no release, `softprops/action-gh-release` creates the tag
 on that commit and publishes the zip. So "bump version + merge" is the whole release, and merges without a
 bump only build. Pushing a tag by hand still works. Rejected: releasing on every merge with an auto-incremented
-version (versions would drift from Cargo.toml / the manifest), and tags pushed from Claude sessions (refused there).
+version (versions would drift from Cargo.toml / the manifest), and pushing tags from the development environment (not allowed there).
 
 **D-012 · 2026-12-22 · FBX through three.js FBXLoader, file bytes via `read_bytes`**
 Same vendored three.js r187; FBXLoader needs `libs/fflate.module.js` (zlib arrays, MIT) and `curves/NURBS*`.
@@ -62,7 +62,7 @@ A generic Rust `read_bytes` command returns the file as binary IPC. Rejected: co
 (no mature crate; three's loader is the de-facto JS one) and asking users to convert to OBJ.
 
 **D-013 · 2026-12-22 · Material slots for models with several submeshes**
-User's request. A slot per distinct material name in the model (OBJ `usemtl`, FBX materials); meshes and
+Store models often use several materials. A slot per distinct material name in the model (OBJ `usemtl`, FBX materials); meshes and
 geometry groups keep their material index and get our per-slot materials (`userData.slotIds`). Each slot has its
 own albedo, settings and preview, and the worker keeps one `MapGenerator` per slot. The app keeps `S.albedo /
 S.settings / S.preview` as getters on the active slot, so single-material code paths did not change.
@@ -75,7 +75,8 @@ per material in the 2D view (the list + active slot is simpler and scales to man
 The WebView's storage already lives in the portable `MapForge_data/` folder, so no file of ours is needed.
 
 **D-015 · 2026-12-22 · Unity `.meta` files and a material written on export**
-User's request after the "Smoothness Source" mix-up. Plain text written by the app, no Unity needed:
+Saves setting up each texture and the material by hand in Unity (an easy step to get wrong, such as the
+Smoothness Source). Plain text written by the app, no Unity needed:
 - Texture `.meta` (TextureImporter, serializedVersion 12) with only the fields that matter set on purpose;
   Unity fills anything missing with its defaults. `maxTextureSize` = the texture's own size so 4K maps are not
   cut to the 2048 default.

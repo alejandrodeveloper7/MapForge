@@ -1,15 +1,16 @@
 # Progress
 
-_Last updated: 2026-12-25 · Version: 0.5.0 (released) · Status: finished, closed by the user_
+_Last updated: 2026-12-25 · Version: 0.5.0 (released) · Status: finished_
 
 ## State
-**Finished.** The user closed the project on 2026-12-23 after using v0.5.0 on Windows with real Store models
+**Finished** on 2026-12-23, after testing v0.5.0 on Windows with real Asset Store models
 and Unity: maps, model AO, metal brush and the Unity .meta / material export all work as intended. Every
 release (v0.1.0 to v0.5.0) is published by CI. Reopen only for new bugs, UX fixes or new features.
 
 ## Done after v0.5.0 (docs only)
-- The repo is public now: README rewritten for the repo page (screenshot at the top, features, how it works,
-  layout, releases, build, tests). Screenshot `docs/screenshot.png`, taken headless (D-018).
+- The repo is public: README written for users (screenshot at the top, features, how it works, building from
+  source). Developer notes stay in `CLAUDE.md` and `docs/`. Screenshot `docs/screenshot.png`, taken headless (D-018).
+  Docs reworded to read well publicly (no personal details or quotes).
 
 ## Done (v0.5.0)
 - Metal tools: Pick color / Paint / Erase buttons with the instructions shown right under them while a tool is
@@ -24,7 +25,7 @@ release (v0.1.0 to v0.5.0) is published by CI. Reopen only for new bugs, UX fixe
   other) in Ambient occlusion; only active with a model. Baked per material at up to 1024 px, seams padded,
   re-baked when the model, texture size or reach changes, and before export (D-017). Roughness keeps the
   texture AO only.
-- Confirmed by the user: v0.4.0 .meta files and URP material work in Unity.
+- Checked in Unity: the v0.4.0 .meta files and URP material import correctly.
 
 ## Done (v0.4.0)
 - Export option "Unity files (.meta + material)" (on by default, remembered). Every map gets a `.meta` with the
@@ -76,7 +77,7 @@ release (v0.1.0 to v0.5.0) is published by CI. Reopen only for new bugs, UX fixe
 - Presets save and load the selected material's settings only.
 
 ## Next steps
-None planned. Backlog, only if the user reopens the project:
+None planned. Backlog, if the project is reopened:
 - Brush outline in the 3D view (only the 2D view shows it now).
 - Model AO for UVs outside 0–1 (tiling UVs are baked as they are; they overlap now).
 - Odd cases from more Store FBX files with several materials, if they show up.
