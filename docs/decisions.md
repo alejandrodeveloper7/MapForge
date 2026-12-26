@@ -132,6 +132,7 @@ texture (no third-party assets) turning on the left and right cards while the ma
 The camera follows a figure-eight (yaw ±26°, pitch ±12°, 48 frames, closed loop in whole-pixel drags) instead of
 a sideways swing, because tilting shows the light moving over the relief and the metal reflections much better.
 The wheel's metal mask is painted with brush strokes over the rim: the model is read with the vendored FBXLoader
-and every UV triangle within the outer 15 % of the wheel's radius counts as rubber. `turntable.gif` keeps the
-crate, with the same orbit. Rejected: a sideways-only turn (flatter, reads like any 3D viewer) and a still image
+and every UV triangle within the outer 15 % of the wheel's radius counts as rubber. The app screenshot
+(D-018) was retaken with the same wheel, and the crate turntable GIF was dropped: a plain box shows the maps
+less clearly than a wheel with a metal rim. Rejected: a sideways-only turn (flatter, reads like any 3D viewer) and a still image
 (the reflections are the point).

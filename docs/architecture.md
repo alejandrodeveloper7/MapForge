@@ -61,7 +61,7 @@ src-tauri/      Cargo.toml, Cargo.lock, build.rs, tauri.conf.json, windows-app-m
 tests/          engine.test.mjs (procedural textures, no fixtures), unity.test.mjs
 packaging/      README.txt (goes into the zip)
 docs/           progress, decisions, architecture, catalog, mistakes; screenshot.png (app screenshot);
-                images/before-after.gif + images/turntable.gif (README showcase, D-020)
+                images/before-after.gif (README showcase, D-020, D-021)
 LICENSE         MIT (D-019)
 README.md       public page for users: screenshot, features, how it works, building from source
 scripts/        cross-windows-gnu.toml (emergency local cross build, see HueGroups D-012)
