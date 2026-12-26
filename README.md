@@ -1,10 +1,12 @@
 # MapForge
 
-![MapForge: a crate model with its generated PBR maps, the normal map on the right and the sliders](docs/screenshot.png)
+![A crate with only its base texture, the PBR maps MapForge generates from it, and the same crate with every map applied](docs/images/before-after.png)
 
-A portable Windows tool that turns one base texture into a complete PBR material for Unity. Open a model (OBJ or FBX) and its albedo, tune the generated maps while you see them on the model, and export the textures together with their Unity `.meta` files and a ready-made material. Drop the folder into your Unity project and the material already works.
+**One texture in, a full Unity material out.** A portable Windows tool that turns one base texture into a complete PBR material for Unity. Open a model (OBJ or FBX) and its albedo, tune the generated maps while you see them on the model, and export the textures together with their Unity `.meta` files and a ready-made material. Drop the folder into your Unity project and the material already works.
 
 It is made for 3D artists, modelers and indie developers who work with Asset Store models or AI-generated textures that only come with a color map.
+
+![MapForge with a crate model: the 3D preview, the generated normal map and the sliders](docs/screenshot.png)
 
 **Download:** get the latest `MapForge-<version>-portable-win64.zip` (about 2.6 MB) from [Releases](../../releases), unzip it and run `MapForge.exe`. There is nothing to install, and the app works offline.
 
@@ -15,6 +17,8 @@ It is made for 3D artists, modelers and indie developers who work with Asset Sto
 - **Ambient occlusion from the geometry:** contact shadows baked on the GPU from the model's shape and added to the texture's AO.
 - **Metal where you want it:** pick a color, or paint and erase metal with a brush on the texture or right on the 3D model.
 - **Portable and offline:** one small .exe, no install and no account. It fits on any USB stick.
+
+![The crate turning: on the left with its base texture only, on the right with the maps from MapForge](docs/images/turntable.gif)
 
 ## All features
 
