@@ -13,8 +13,8 @@ release (v0.1.0 to v0.5.0) is published by CI. Reopen only for new bugs, UX fixe
   Docs reworded to read well publicly (no personal details or quotes).
 - README: five highlights at the top, the full list under "All features"; screenshot retaken with a clean
   test texture (M-008). MIT license added (D-019).
-- README showcase images (D-020): `docs/images/before-after.png` (base texture only → generated maps → result)
-  at the top and `docs/images/turntable.gif` (the crate turning, base texture only vs MapForge maps).
+- README showcase images (D-020): `docs/images/before-after.gif` (a wheel turning: base texture only → generated maps
+  → result) at the top and `docs/images/turntable.gif` (the crate turning, base texture only vs MapForge maps).
 
 ## Done (v0.5.0)
 - Metal tools: Pick color / Paint / Erase buttons with the instructions shown right under them while a tool is

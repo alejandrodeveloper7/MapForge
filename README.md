@@ -1,6 +1,6 @@
 # MapForge
 
-![A crate with only its base texture, the PBR maps MapForge generates from it, and the same crate with every map applied](docs/images/before-after.png)
+![A wheel turning with only its base texture, the PBR maps MapForge generates from it, and the same wheel with every map applied](docs/images/before-after.gif)
 
 **One texture in, a full Unity material out.** A portable Windows tool that turns one base texture into a complete PBR material for Unity. Open a model (OBJ or FBX) and its albedo, tune the generated maps while you see them on the model, and export the textures together with their Unity `.meta` files and a ready-made material. Drop the folder into your Unity project and the material already works.
 

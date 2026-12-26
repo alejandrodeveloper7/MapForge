@@ -125,3 +125,13 @@ normal and ORM textures in the viewer (`setNormal` / `setORM` with null). Pillow
 builds the GIF (palette per run, 780 px wide, about 3.5 MB) and an MP4 for other uses.
 Rejected: a screen recording of the whole app (small model, busy frame) and a light sweep only (the change
 was too subtle to read in a GIF).
+
+**D-021 · 2026-12-26 · Animated README hero with a wheel, figure-eight orbit**
+The README now opens with `before-after.gif`: the three cards of D-020 with the project's own wheel model and
+texture (no third-party assets) turning on the left and right cards while the maps stay still.
+The camera follows a figure-eight (yaw ±26°, pitch ±12°, 48 frames, closed loop in whole-pixel drags) instead of
+a sideways swing, because tilting shows the light moving over the relief and the metal reflections much better.
+The wheel's metal mask is painted with brush strokes over the rim: the model is read with the vendored FBXLoader
+and every UV triangle within the outer 15 % of the wheel's radius counts as rubber. `turntable.gif` keeps the
+crate, with the same orbit. Rejected: a sideways-only turn (flatter, reads like any 3D viewer) and a still image
+(the reflections are the point).
