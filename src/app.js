@@ -1,6 +1,8 @@
 // MapForge UI: owns state S and the DOM. Map math lives in engine.js (run in worker.js); 3D in viewer3d.js.
 import { DEFAULTS, withDefaults, PIPELINES, OUTPUTS, baseName, rgbToHex, matchSlot, exportNames } from './engine.js';
 import { createViewer, DEFAULT_SLOT } from './viewer3d.js';
+import { base, onBaseChange, t } from './setup.js';
+import { wireBase } from './common/dialog.js';
 import { newGuid, metaGuid, textureMeta, materialMeta, materialYAML, hasMaterial } from './unity.js';
 
 const T = window.__TAURI__;
@@ -12,44 +14,25 @@ const ext = (p) => String(p).split('.').pop().toLowerCase();
 const sep = (p) => (p.includes('\\') ? '\\' : '/');
 const dirOf = (p) => { const i = Math.max(p.lastIndexOf('\\'), p.lastIndexOf('/')); return i > 0 ? p.slice(0, i) : ''; };
 
-/** Map tabs: id → label, and which preview buffer from the worker shows it. */
-const MAPS = [
-  { id: 'albedo', label: 'Albedo' }, { id: 'height', label: 'Height' }, { id: 'normal', label: 'Normal' },
-  { id: 'ao', label: 'AO' }, { id: 'rough', label: 'Rough' }, { id: 'smooth', label: 'Smooth' }, { id: 'metal', label: 'Metal' },
-];
+/** Map tabs, by preview buffer of the worker. Their texts are map.<id> in i18n.js. */
+const MAPS = ['albedo', 'height', 'normal', 'ao', 'rough', 'smooth', 'metal'];
 
-/** Slider definitions. Sections map 1:1 to the engine settings (DEFAULTS). */
+/** Slider definitions. Sections map 1:1 to the engine settings (DEFAULTS). Texts: sec.<sec>, <sec>.<key> and, with `tip`, <sec>.<key>.tip. */
 const SECTIONS = [
-  { sec: 'height', title: 'Height', items: [
-    { key: 'fine', label: 'Fine detail', min: 0, max: 1, step: 0.01 },
-    { key: 'medium', label: 'Medium detail', min: 0, max: 1, step: 0.01 },
-    { key: 'large', label: 'Large shapes', min: 0, max: 1, step: 0.01 },
-    { key: 'delight', label: 'Remove lighting', min: 0, max: 1, step: 0.01, tip: 'Removes baked light and shadow gradients from the height' },
-    { key: 'smooth', label: 'Smooth', min: 0, max: 1, step: 0.01 },
-    { key: 'contrast', label: 'Contrast', min: 0, max: 1, step: 0.01 },
-    { key: 'invert', label: 'Invert (dark = high)', check: true },
+  { sec: 'height', items: [
+    { key: 'fine', min: 0, max: 1, step: 0.01 }, { key: 'medium', min: 0, max: 1, step: 0.01 }, { key: 'large', min: 0, max: 1, step: 0.01 },
+    { key: 'delight', min: 0, max: 1, step: 0.01, tip: true }, { key: 'smooth', min: 0, max: 1, step: 0.01 }, { key: 'contrast', min: 0, max: 1, step: 0.01 },
+    { key: 'invert', check: true },
   ] },
-  { sec: 'normal', title: 'Normal', items: [
-    { key: 'strength', label: 'Strength', min: 0, max: 1, step: 0.01 },
-    { key: 'flipY', label: 'Flip green (DirectX)', check: true, tip: 'Unity uses OpenGL (Y+). Only tick this for other engines.' },
+  { sec: 'normal', items: [{ key: 'strength', min: 0, max: 1, step: 0.01 }, { key: 'flipY', check: true, tip: true }] },
+  { sec: 'ao', items: [
+    { key: 'radius', min: 0.05, max: 1, step: 0.01 }, { key: 'strength', min: 0, max: 1, step: 0.01 },
+    { key: 'model', min: 0, max: 1, step: 0.01, needsModel: true, tip: true }, { key: 'reach', min: 0.02, max: 1, step: 0.01, needsModel: true, tip: true },
   ] },
-  { sec: 'ao', title: 'Ambient occlusion', items: [
-    { key: 'radius', label: 'Radius', min: 0.05, max: 1, step: 0.01 },
-    { key: 'strength', label: 'Strength', min: 0, max: 1, step: 0.01 },
-    { key: 'model', label: 'From model', min: 0, max: 1, step: 0.01, needsModel: true, tip: 'Shadows baked from the shape of the 3D model (open a model first)' },
-    { key: 'reach', label: 'Model reach', min: 0.02, max: 1, step: 0.01, needsModel: true, tip: 'How far away parts of the model still darken each other' },
-  ] },
-  { sec: 'rough', title: 'Roughness', items: [
-    { key: 'base', label: 'Roughness', min: 0, max: 1, step: 0.01 },
-    { key: 'variation', label: 'Bright = smooth', min: -1, max: 1, step: 0.01, tip: 'How much the texture brightness changes roughness. Negative: bright = rough.' },
-    { key: 'cavity', label: 'Rough cavities', min: 0, max: 1, step: 0.01 },
-  ] },
-  { sec: 'metal', title: 'Metallic', picks: true, items: [
-    { key: 'base', label: 'Base metallic', min: 0, max: 1, step: 0.01, tip: 'Metallic everywhere (1 for an all-metal prop)' },
-    { key: 'tolerance', label: 'Tolerance', min: 0, max: 1, step: 0.01, needsPicks: true },
-    { key: 'softness', label: 'Edge softness', min: 0, max: 1, step: 0.01, needsPicks: true },
-    { key: 'value', label: 'Metal amount', min: 0, max: 1, step: 0.01, needsPicks: true },
-    { key: 'roughness', label: 'Metal roughness', min: 0, max: 1, step: 0.01, needsPicks: true },
+  { sec: 'rough', items: [{ key: 'base', min: 0, max: 1, step: 0.01 }, { key: 'variation', min: -1, max: 1, step: 0.01, tip: true }, { key: 'cavity', min: 0, max: 1, step: 0.01 }] },
+  { sec: 'metal', picks: true, items: [
+    { key: 'base', min: 0, max: 1, step: 0.01, tip: true },
+    ...['tolerance', 'softness', 'value', 'roughness'].map((key) => ({ key, min: 0, max: 1, step: 0.01, needsPicks: true })),
   ] },
 ];
 
@@ -101,7 +84,7 @@ worker.onmessage = (e) => {
       if (m.normal) viewer.setNormal(sl.id, P.normal, P.w, P.h, sl.settings.normal.flipY);
       if (m.orm) viewer.setORM(sl.id, P.orm, P.w, P.h);
       syncSingle([sl]);
-      if (sl === cur()) { draw2d(); $('statusR').textContent = `Preview ${P.w}×${P.h} · ${Math.round(performance.now() - lastStart)} ms`; }
+      if (sl === cur()) { draw2d(); $('statusR').textContent = t('preview', P.w, P.h, Math.round(performance.now() - lastStart)); }
       renderSlots();
     }
     pump();
@@ -109,7 +92,7 @@ worker.onmessage = (e) => {
     exportResolve && exportResolve(m);
   } else if (m.type === 'error') {
     inFlight = null;
-    toast('Error: ' + m.message, true);
+    toast(t('error', m.message), true);
     if (exportResolve) exportResolve(null);
     pump();
   }
@@ -231,7 +214,7 @@ $('view3d').addEventListener('pointerdown', (e) => {
   e.stopPropagation();
   const i = S.slots.findIndex((x) => x.id === hit.slot);
   if (i >= 0 && i !== S.active) selectSlot(i); // a click on another material switches to it
-  if (!S.albedo) { toast('This material has no texture yet.', true); return; }
+  if (!S.albedo) { toast(t('noTextureYet'), true); return; }
   if (S.tool === 'pick') { addPick(hit); return; }
   viewer.setOrbit(false);
   beginStroke(hit.slot); strokePoint(hit, Infinity);
@@ -250,8 +233,8 @@ function buildTabs() {
   $('mapTabs').innerHTML = '';
   for (const m of MAPS) {
     const b = document.createElement('button');
-    b.textContent = m.label; b.dataset.tab = m.id; b.classList.toggle('on', m.id === S.tab);
-    b.onclick = () => { S.tab = m.id; for (const x of $('mapTabs').children) x.classList.toggle('on', x.dataset.tab === m.id); syncSingle(); draw2d(); };
+    b.textContent = t(`map.${m}`); b.dataset.tab = m; b.classList.toggle('on', m === S.tab);
+    b.onclick = () => { S.tab = m; for (const x of $('mapTabs').children) x.classList.toggle('on', x.dataset.tab === m); syncSingle(); draw2d(); };
     $('mapTabs').appendChild(b);
   }
 }
@@ -271,8 +254,8 @@ segment('pipeSeg', 'pipe', (p) => { S.pipeline = p; renderOutputs(); });
 
 function buildPipelines() {
   $('pipeSeg').innerHTML = '';
-  for (const [id, p] of Object.entries(PIPELINES)) {
-    const b = document.createElement('button'); b.dataset.pipe = id; b.textContent = p.label; b.classList.toggle('on', id === S.pipeline);
+  for (const id of Object.keys(PIPELINES)) {
+    const b = document.createElement('button'); b.dataset.pipe = id; b.textContent = t(`pipe.${id}`); b.classList.toggle('on', id === S.pipeline);
     $('pipeSeg').appendChild(b);
   }
   renderOutputs();
@@ -282,7 +265,7 @@ function outputLines(list, name) {
   list.innerHTML = '';
   for (const id of PIPELINES[S.pipeline].outputs) {
     const o = OUTPUTS[id], li = document.createElement('li');
-    const b = document.createElement('b'); b.textContent = (name || 'Name') + o.suffix + '.png';
+    const b = document.createElement('b'); b.textContent = (name || t('nameWord')) + o.suffix + '.png';
     const hint = document.createElement('span'); hint.textContent = o.hint;
     li.append(b, document.createElement('br'), hint);
     list.appendChild(li);
@@ -302,27 +285,28 @@ function buildSliders() {
   for (const sec of SECTIONS) {
     const box = document.createElement('div'); box.className = 'section';
     const head = document.createElement('div'); head.className = 'sec-head';
-    const t = document.createElement('span'); t.textContent = sec.title;
-    const rs = document.createElement('button'); rs.textContent = 'Reset'; rs.title = 'Reset this section';
+    const title = document.createElement('span'); title.textContent = t(`sec.${sec.sec}`);
+    const rs = document.createElement('button'); rs.textContent = t('reset'); rs.title = t('resetTip');
     rs.onclick = () => {
       const { picks, strokes } = S.settings.metal;
       S.settings[sec.sec] = JSON.parse(JSON.stringify(DEFAULTS[sec.sec]));
       if (sec.sec === 'metal') Object.assign(S.settings.metal, { picks, strokes }); // cleared on their own, not by Reset
       syncControls(); changed();
     };
-    head.append(t, rs); box.appendChild(head);
+    head.append(title, rs); box.appendChild(head);
     if (sec.picks) box.appendChild(buildPicks());
     for (const it of sec.items) {
       const row = document.createElement(it.check ? 'label' : 'div');
-      if (it.tip) row.title = it.tip;
+      const label = t(`${sec.sec}.${it.key}`);
+      if (it.tip) row.title = t(`${sec.sec}.${it.key}.tip`);
       if (it.check) {
         row.className = 'check';
         const c = document.createElement('input'); c.type = 'checkbox'; c.dataset.sec = sec.sec; c.dataset.key = it.key;
         c.onchange = () => { S.settings[sec.sec][it.key] = c.checked; changed(); };
-        row.append(c, document.createTextNode(' ' + it.label));
+        row.append(c, document.createTextNode(' ' + label));
       } else {
         row.className = 'srow'; if (it.needsPicks) row.dataset.needsPicks = '1'; if (it.needsModel) row.dataset.needsModel = '1';
-        const lab = document.createElement('span'); lab.className = 'lab'; lab.textContent = it.label;
+        const lab = document.createElement('span'); lab.className = 'lab'; lab.textContent = label;
         const r = document.createElement('input'); r.type = 'range'; r.min = it.min; r.max = it.max; r.step = it.step; r.dataset.sec = sec.sec; r.dataset.key = it.key;
         const val = document.createElement('span'); val.className = 'val';
         r.oninput = () => { S.settings[sec.sec][it.key] = +r.value; val.textContent = fmt(it, r.value); changed(); };
@@ -343,41 +327,36 @@ function buildPicks() {
 }
 
 /** Metal tools: pick colors, paint, erase. The hint sits right under the buttons while a tool is on. */
-const TOOLS = [
-  { id: 'pick', icon: 'ic-pick', label: 'Pick color', key: 'P', hint: 'Click the metal parts on the model or on the texture. Esc to stop.' },
-  { id: 'paint', icon: 'ic-brush', label: 'Paint', key: 'B', hint: 'Drag on the model or the texture to paint metal. Ctrl+Z undoes, Esc stops. Right-drag pans the texture.' },
-  { id: 'erase', icon: 'ic-erase', label: 'Erase', key: 'E', hint: 'Drag to remove metal, also where a picked color made it metal. Ctrl+Z undoes, Esc stops.' },
-];
+const TOOLS = [{ id: 'pick', icon: 'ic-pick', key: 'P' }, { id: 'paint', icon: 'ic-brush', key: 'B' }, { id: 'erase', icon: 'ic-erase', key: 'E' }];
 function renderPicks() {
   const wrap = $('picks'); if (!wrap) return;
   wrap.innerHTML = '';
   const m = S.settings.metal;
   const row = document.createElement('div'); row.className = 'tools';
-  for (const t of TOOLS) {
-    const b = document.createElement('button'); b.dataset.tool = t.id;
-    b.innerHTML = `<i class="ic ${t.icon}"></i>`; b.append(t.label);
-    b.title = `${t.hint.split('.')[0]} (${t.key})`;
-    b.classList.toggle('on-toggle', S.tool === t.id);
+  for (const { id, icon, key } of TOOLS) {
+    const b = document.createElement('button'); b.dataset.tool = id;
+    b.innerHTML = `<i class="ic ${icon}"></i>`; b.append(t(`tool.${id}`));
+    b.title = `${t(`tool.${id}.hint`).split('.')[0]} (${key})`;
+    b.classList.toggle('on-toggle', S.tool === id);
     b.disabled = !S.albedo;
-    b.onclick = () => setTool(S.tool === t.id ? null : t.id);
+    b.onclick = () => setTool(S.tool === id ? null : id);
     row.appendChild(b);
   }
   wrap.appendChild(row);
-  const tool = TOOLS.find((t) => t.id === S.tool);
-  if (tool) { const h = document.createElement('div'); h.className = 'tool-hint'; h.textContent = tool.hint; wrap.appendChild(h); }
+  if (S.tool) { const h = document.createElement('div'); h.className = 'tool-hint'; h.textContent = t(`tool.${S.tool}.hint`); wrap.appendChild(h); }
   if (brushing()) {
     const r = document.createElement('div'); r.className = 'srow';
-    const lab = document.createElement('span'); lab.className = 'lab'; lab.textContent = 'Brush size';
+    const lab = document.createElement('span'); lab.className = 'lab'; lab.textContent = t('brush');
     const inp = document.createElement('input'); inp.type = 'range'; inp.min = 0.003; inp.max = 0.15; inp.step = 0.001; inp.value = S.brush;
     const val = document.createElement('span'); val.className = 'val'; val.textContent = (S.brush * 100).toFixed(1) + '%';
     inp.oninput = () => { S.brush = +inp.value; val.textContent = (S.brush * 100).toFixed(1) + '%'; localStorage.setItem('mapforge.brush', S.brush); draw2d(); };
-    r.title = 'Brush radius, as a share of the texture size';
+    r.title = t('brushTip');
     r.append(lab, inp, val); wrap.appendChild(r);
   }
   if (m.picks.length) {
     const sw = document.createElement('div'); sw.className = 'picks';
     m.picks.forEach((c, i) => {
-      const b = document.createElement('button'); b.className = 'pick'; b.style.background = rgbToHex(...c); b.title = rgbToHex(...c) + ' · click to remove';
+      const b = document.createElement('button'); b.className = 'pick'; b.style.background = rgbToHex(...c); b.title = t('pickRemove', rgbToHex(...c));
       b.onclick = () => { m.picks.splice(i, 1); renderPicks(); changed(); };
       sw.appendChild(b);
     });
@@ -385,11 +364,11 @@ function renderPicks() {
   }
   if (m.strokes.length) {
     const st = document.createElement('div'); st.className = 'strokes';
-    const t = document.createElement('span'); t.textContent = `${m.strokes.length} brush stroke${m.strokes.length > 1 ? 's' : ''}`;
-    const undo = document.createElement('button'); undo.textContent = 'Undo'; undo.title = 'Remove the last stroke (Ctrl+Z)'; undo.onclick = undoStroke;
-    const clr = document.createElement('button'); clr.textContent = 'Clear'; clr.title = 'Remove every brush stroke of this material';
+    const count = document.createElement('span'); count.textContent = t('strokes', m.strokes.length);
+    const undo = document.createElement('button'); undo.textContent = t('undo'); undo.title = t('undoTip'); undo.onclick = undoStroke;
+    const clr = document.createElement('button'); clr.textContent = t('clear'); clr.title = t('clearTip');
     clr.onclick = () => { m.strokes = []; renderPicks(); changed(); };
-    st.append(t, undo, clr); wrap.appendChild(st);
+    st.append(count, undo, clr); wrap.appendChild(st);
   }
   const none = !m.picks.length;
   for (const r of document.querySelectorAll('[data-needs-picks]')) r.classList.toggle('off', none && !m.strokes.length);
@@ -405,8 +384,8 @@ function syncControls() {
   renderPicks();
 }
 
-function setTool(t) {
-  S.tool = t && S.albedo ? t : null;
+function setTool(id) {
+  S.tool = id && S.albedo ? id : null;
   if (!brushing()) cursor2d = null;
   cv.classList.toggle('picking', S.tool === 'pick'); cv.classList.toggle('brush', brushing());
   $('view3d').classList.toggle('picking', !!S.tool);
@@ -472,8 +451,8 @@ function runBakes() {
       const t0 = performance.now(), ao = viewer.bakeAO(sl.id, w, h, { reach: sl.settings.ao.reach });
       worker.postMessage({ type: 'modelAO', slot: sl.id, ao }, ao ? [ao.data.buffer, ao.cover.buffer] : []);
       requestPreview(sl);
-      status(`Model AO baked${S.slots.length > 1 ? ' for ' + sl.name : ''} · ${Math.round(performance.now() - t0)} ms`);
-    } catch (err) { toast('Could not bake the model AO: ' + (err.message || err), true); }
+      status(t('baked', S.slots.length > 1 ? sl.name : '', Math.round(performance.now() - t0)));
+    } catch (err) { toast(t('bakeFailed', err.message || err), true); }
   }
 }
 
@@ -510,7 +489,7 @@ async function readRGBA(src) {
 async function openTexture(src, sl = cur()) {
   try {
     const name = typeof src === 'string' ? src.split(/[\\/]/).pop() : src.name;
-    status(`Loading ${name}…`);
+    status(t('loading', name));
     const img = await readRGBA(src);
     sl.albedo = { ...img, name, path: typeof src === 'string' ? src : '' };
     if (sl.albedo.path) S.exportFolder = dirOf(sl.albedo.path);
@@ -519,7 +498,7 @@ async function openTexture(src, sl = cur()) {
     renderSlots(); renderTexInfo(); renderOutputs(); renderPicks();
     sendAlbedo(sl);
     status(`${name} · ${img.w}×${img.h}` + (S.slots.length > 1 ? ` → ${sl.name}` : ''));
-  } catch (err) { toast('Could not open the texture: ' + (err.message || err), true); status(''); }
+  } catch (err) { toast(t('textureFailed', err.message || err), true); status(''); }
 }
 
 /** Several textures at once (drop): each goes to the material whose name it contains, else to an empty one. */
@@ -548,8 +527,8 @@ function drawThumbInto(c, a) {
 
 function renderTexInfo() {
   const a = S.albedo;
-  $('texTitle').textContent = S.slots.length > 1 ? `Texture · ${cur().name}` : 'Texture';
-  $('texName').textContent = a ? a.name : 'No texture';
+  $('texTitle').textContent = S.slots.length > 1 ? t('textureOf', cur().name) : t('texture');
+  $('texName').textContent = a ? a.name : t('noTexture');
   $('texName').title = a ? a.path || a.name : '';
   $('texSize').textContent = a ? `${a.w} × ${a.h}` : 'PNG, JPG, TGA, BMP';
   drawThumbInto($('texThumb'), a);
@@ -566,7 +545,7 @@ function renderSlots() {
     const c = document.createElement('canvas'); c.width = 28; c.height = 28; drawThumbInto(c, sl.albedo);
     const txt = document.createElement('div'); txt.className = 'txt';
     const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = sl.name;
-    const sz = document.createElement('div'); sz.className = 'sz'; sz.textContent = sl.albedo ? sl.albedo.name : 'No texture';
+    const sz = document.createElement('div'); sz.className = 'sz'; sz.textContent = sl.albedo ? sl.albedo.name : t('noTexture');
     txt.append(nm, sz); row.append(c, txt);
     row.onclick = () => selectSlot(i);
     list.appendChild(row);
@@ -591,7 +570,7 @@ $('btnCopyAll').onclick = () => {
     Object.assign(sl.settings.metal, { picks, strokes });
     requestPreview(sl);
   }
-  toast(`Settings copied to ${S.slots.length - 1} material${S.slots.length > 2 ? 's' : ''} (metal colors and brush strokes kept).`);
+  toast(t('copied', S.slots.length - 1));
 };
 
 async function openModel(src) {
@@ -609,12 +588,15 @@ async function openModel(src) {
     setSlots(info.slots);
     scheduleBakes(50);
     const mb = $('shapeSeg').querySelector('[data-shape=model]');
-    mb.disabled = false; mb.title = name;
+    mb.disabled = false; delete mb.dataset.tTitle; mb.title = name;
     for (const x of $('shapeSeg').children) x.classList.toggle('on', x === mb);
-    $('modelInfo').textContent = `${name} · ${info.meshes} mesh${info.meshes > 1 ? 'es' : ''} · ${info.slots.length} material${info.slots.length > 1 ? 's' : ''}`;
-    if (!info.hasUV) toast('This model has no UVs, so the texture cannot be mapped onto it.', true);
-  } catch (err) { toast('Could not open the model: ' + (err.message || err), true); }
+    S.modelMeshes = info.meshes;
+    renderModelInfo();
+    if (!info.hasUV) toast(t('noUV'), true);
+  } catch (err) { toast(t('modelFailed', err.message || err), true); }
 }
+
+function renderModelInfo() { $('modelInfo').textContent = S.modelName ? t('modelInfo', S.modelName, S.modelMeshes, S.slots.length) : t('noModel'); }
 
 /**
  * New model → new material slots. A slot keeps the texture and settings of the old slot with the same
@@ -641,20 +623,20 @@ function setSlots(list) {
 async function routeOpen(list) {
   const kind = (src) => ext(typeof src === 'string' ? src : src.name);
   const models = list.filter((f) => MODEL_EXTS.includes(kind(f))), textures = list.filter((f) => TEX_EXTS.includes(kind(f)));
-  for (const f of list) if (!MODEL_EXTS.includes(kind(f)) && !TEX_EXTS.includes(kind(f))) toast(`Unsupported file type: .${kind(f)}`, true);
+  for (const f of list) if (!MODEL_EXTS.includes(kind(f)) && !TEX_EXTS.includes(kind(f))) toast(t('badType', kind(f)), true);
   if (models.length) await openModel(models[models.length - 1]);
   if (textures.length) openTextures(textures);
 }
 
 async function browseTexture() {
   if (!IS_TAURI) return $('fileTexture').click();
-  const p = await T.dialog.open({ filters: [{ name: 'Textures', extensions: TEX_EXTS }] });
+  const p = await T.dialog.open({ filters: [{ name: t('textures'), extensions: TEX_EXTS }] });
   if (p) openTexture(p);
 }
 $('texInfo').onclick = browseTexture;
 async function browseModel() {
   if (!IS_TAURI) return $('fileModel').click();
-  const p = await T.dialog.open({ filters: [{ name: 'Models', extensions: MODEL_EXTS }] });
+  const p = await T.dialog.open({ filters: [{ name: t('models'), extensions: MODEL_EXTS }] });
   if (p) openModel(p);
 }
 $('btnTexture').onclick = browseTexture;
@@ -692,14 +674,14 @@ function openExport() {
   if (!list.length) return;
   $('exFolder').value = S.exportFolder;
   $('exFolder').parentElement.parentElement.hidden = !IS_TAURI;
-  $('exNote').textContent = PIPELINES[S.pipeline].label + (list.length > 1 ? ` · ${list.length} materials` : ` · ${list[0].sl.albedo.w}×${list[0].sl.albedo.h}`);
+  $('exNote').textContent = t(`pipe.${S.pipeline}`) + (list.length > 1 ? ` · ${t('materialCount', list.length)}` : ` · ${list[0].sl.albedo.w}×${list[0].sl.albedo.h}`);
   const box = $('exSlots'); box.innerHTML = '';
   for (const { sl, name } of list) {
     const f = document.createElement('div'); f.className = 'field';
-    const lab = document.createElement('label'); lab.textContent = list.length > 1 ? `Name · ${sl.name}` : 'Name';
+    const lab = document.createElement('label'); lab.textContent = list.length > 1 ? t('nameOf', sl.name) : t('nameWord');
     const inp = document.createElement('input'); inp.spellcheck = false; inp.value = name; inp.dataset.slot = sl.id;
     const ul = document.createElement('ul'); ul.className = 'outputs files';
-    const lines = () => { outputLines(ul, inp.value); if ($('exUnity').checked && hasMaterial(S.pipeline)) addLine(ul, inp.value + '.mat', `${PIPELINES[S.pipeline].label} material, maps linked`); };
+    const lines = () => { outputLines(ul, inp.value); if ($('exUnity').checked && hasMaterial(S.pipeline)) addLine(ul, inp.value + '.mat', t('matLine', t(`pipe.${S.pipeline}`))); };
     inp.oninput = lines; inp._lines = lines;
     lines();
     f.append(lab, inp, ul); box.appendChild(f);
@@ -719,7 +701,7 @@ function setExporting(text) {
   const b = $('exGo');
   b.disabled = exporting; $('exCancel').disabled = exporting; $('btnExport').classList.toggle('loading', exporting);
   b.classList.toggle('loading', exporting);
-  b.querySelector('.label').textContent = text || 'Export';
+  b.querySelector('.label').textContent = text || t('export');
 }
 
 function rawBody(w, h, data) {
@@ -777,7 +759,7 @@ async function albedoGuid(sl, folder) {
 
 $('exGo').onclick = async () => {
   const folder = $('exFolder').value.trim();
-  if (IS_TAURI && !folder) { toast('Choose a folder first.', true); return; }
+  if (IS_TAURI && !folder) { toast(t('folderFirst'), true); return; }
   const jobs = [...$('exSlots').querySelectorAll('input[data-slot]')].map((inp) => ({ sl: slotById(inp.dataset.slot), name: inp.value.trim() }));
   const unity = $('exUnity').checked, overwrite = $('exOverwrite').checked;
   let written = 0, skipped = 0, mats = 0, noAlbedo = 0;
@@ -785,7 +767,7 @@ $('exGo').onclick = async () => {
   try {
     for (let n = 0; n < jobs.length; n++) {
       const { sl } = jobs[n], name = jobs[n].name || baseName(sl.albedo.name);
-      setExporting(jobs.length > 1 ? `Exporting ${n + 1}/${jobs.length}…` : 'Exporting…');
+      setExporting(jobs.length > 1 ? t('exportingN', n + 1, jobs.length) : t('exporting'));
       const result = await new Promise((resolve) => {
         exportResolve = resolve;
         worker.postMessage({ type: 'export', id: ++reqId, slot: sl.id, settings: sl.settings, pipeline: S.pipeline });
@@ -819,10 +801,8 @@ $('exGo').onclick = async () => {
     }
     S.exportFolder = folder;
     $('exportModal').hidden = true;
-    toast(`Exported ${written} map${written === 1 ? '' : 's'}` + (mats ? ` and ${mats} material${mats === 1 ? '' : 's'}` : '')
-      + (skipped ? ` · ${skipped} skipped (already exist)` : '') + '.'
-      + (noAlbedo ? ' The albedo is in another folder without a .meta: assign Base Map in Unity.' : ''), noAlbedo > 0);
-  } catch (err) { toast('Export failed: ' + (err.message || err), true); }
+    toast(t('exported', written, mats, skipped) + (noAlbedo ? ' ' + t('noAlbedo') : ''), noAlbedo > 0);
+  } catch (err) { toast(t('exportFailed', err.message || err), true); }
   finally { setExporting(null); }
 };
 
@@ -833,18 +813,18 @@ function applyPreset(text) {
     const p = JSON.parse(text);
     S.settings = withDefaults(p.settings || {});
     if (PIPELINES[p.pipeline]) { S.pipeline = p.pipeline; buildPipelines(); }
-    syncControls(); changed(); toast('Preset loaded.');
-  } catch { toast('That file is not a MapForge preset.', true); }
+    syncControls(); changed(); toast(t('presetLoaded'));
+  } catch { toast(t('presetBad'), true); }
 }
 $('btnSavePreset').onclick = async () => {
   const fileName = (S.albedo ? baseName(S.albedo.name) : 'mapforge') + '.mapforge.json';
   if (!IS_TAURI) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([presetJSON()])); a.download = fileName; a.click(); return; }
-  const p = await T.dialog.save({ defaultPath: fileName, filters: [{ name: 'MapForge preset', extensions: ['json'] }] });
-  if (p) { await T.core.invoke('write_text', { path: p, text: presetJSON() }); toast('Preset saved.'); }
+  const p = await T.dialog.save({ defaultPath: fileName, filters: [{ name: t('presetFile'), extensions: ['json'] }] });
+  if (p) { await T.core.invoke('write_text', { path: p, text: presetJSON() }); toast(t('presetSaved')); }
 };
 $('btnLoadPreset').onclick = async () => {
   if (!IS_TAURI) return $('filePreset').click();
-  const p = await T.dialog.open({ filters: [{ name: 'MapForge preset', extensions: ['json'] }] });
+  const p = await T.dialog.open({ filters: [{ name: t('presetFile'), extensions: ['json'] }] });
   if (p) applyPreset(await T.core.invoke('read_text', { path: p }));
 };
 $('filePreset').onchange = async (e) => { if (e.target.files[0]) applyPreset(await e.target.files[0].text()); e.target.value = ''; };
@@ -875,10 +855,10 @@ function initSplitter() {
 // ---------- misc ----------
 let toastTimer = 0;
 function toast(msg, err = false) {
-  const t = $('toast'); t.textContent = msg; t.classList.toggle('err', err); t.hidden = false;
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, err ? 6000 : 3000);
+  const box = $('toast'); box.textContent = msg; box.classList.toggle('err', err); box.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { box.hidden = true; }, err ? 6000 : 3000);
 }
-function status(msg) { $('statusL').textContent = msg; }
+function status(msg) { delete $('statusL').dataset.t; $('statusL').textContent = msg; }
 
 window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
@@ -886,15 +866,18 @@ window.addEventListener('keydown', (e) => {
   if (e.ctrlKey && k === 'o') { e.preventDefault(); browseTexture(); }
   else if (e.ctrlKey && k === 'e') { e.preventDefault(); openExport(); }
   else if (e.ctrlKey && k === 'z') { e.preventDefault(); undoStroke(); }
-  else if (!e.ctrlKey && TOOLS.some((t) => t.key.toLowerCase() === k)) { const t = TOOLS.find((x) => x.key.toLowerCase() === k).id; setTool(S.tool === t ? null : t); }
+  else if (!e.ctrlKey && TOOLS.some((x) => x.key.toLowerCase() === k)) { const { id } = TOOLS.find((x) => x.key.toLowerCase() === k); setTool(S.tool === id ? null : id); }
   else if (k === 'escape') { if (!$('exportModal').hidden) { if (!exporting) $('exportModal').hidden = true; } else setTool(null); }
 });
 
-buildTabs();
-buildPipelines();
-buildSliders();
-renderSlots();
-renderTexInfo();
+/** Everything that shows a text. Also after changing the language. */
+function renderTexts() {
+  base.localize();
+  buildTabs(); buildPipelines(); buildSliders(); renderSlots(); renderTexInfo(); renderModelInfo();
+}
+renderTexts();
+const refreshBase = wireBase(base, { settings: $('btnSettings'), update: $('btnUpdate'), failed: (msg) => toast(msg, true) });
+onBaseChange((name) => { if (name === 'lang') renderTexts(); refreshBase(); });
 draw2d();
 initSplitter();
 

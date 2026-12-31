@@ -110,8 +110,8 @@ textures (procedural test textures, no third-party assets; see M-008), one plate
 device scale 2 from the browser build, with the status bar text set to a neutral line. Retake it the same way
 after visible UI changes. Rejected: a Windows capture by hand (not reproducible from here).
 
-**D-019 · 2026-12-25 · MIT license**
-The owner's choice for the public repo: anyone may use, change and sell the code if the copyright notice stays.
+**D-019 · 2026-12-25 · MIT license** (superseded by D-023)
+Anyone may use, change and sell the code if the copyright notice stays.
 Copyright holder is the GitHub user `alejandrodeveloper7`. `LICENSE` at the root, `license = "MIT"` in Cargo.toml.
 three.js keeps its own MIT notice in `src/vendor/three/LICENSE`.
 
@@ -136,3 +136,16 @@ and every UV triangle within the outer 15 % of the wheel's radius counts as rubb
 (D-018) was retaken with the same wheel, and the crate turntable GIF was dropped: a plain box shows the maps
 less clearly than a wheel with a metal rim. Rejected: a sideways-only turn (flatter, reads like any 3D viewer) and a still image
 (the reflections are the point).
+
+**D-022 · 2026-12-31 · Common base as a copied folder**
+Settings, languages, color and the notice of new versions are the same in several apps. `src/common/` is copied unchanged and has
+a version number. A package or a submodule was rejected: the apps have no build step, and one repository should be enough to build.
+The app only tells about new versions: updating by itself would need a signature and replace an exe that is in use.
+
+**D-023 · 2026-12-31 · MIT with the Commons Clause**
+Anyone can use, read and change the app, also at work, but not sell it. It is "source available", not open source. Plain MIT
+was replaced because it allows reselling the app. What the app exports has no conditions.
+
+**D-024 · 2026-12-31 · Content policy with the hash of the import map**
+The window had no limits (`csp: null`). Now it loads only its own files and can only contact `api.github.com`. The import map that
+three.js needs is an inline script, so it is allowed by its hash instead of allowing every inline script.

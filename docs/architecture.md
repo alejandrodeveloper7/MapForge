@@ -23,6 +23,7 @@ MapForge.exe (Rust, Tauri 2)           WebView2 window (src/)
 | Worker | `src/worker.js` | Runs the engine off the UI thread: preview generator + export at full size | Hold logic beyond message plumbing |
 | 3D viewer | `src/viewer3d.js` | three.js scene, textures, OBJ / FBX, camera, light, UV picking | Know about app state or compute maps |
 | App / UI | `src/app.js` | State `S`, sliders, tabs, 2D view, picking, loading, export, presets | Re-implement engine or viewer code |
+| Common base | `src/common/`, `src/setup.js`, `src/i18n.js` | Settings, languages, color, new versions | Know about maps; be edited for one app |
 | Markup / style | `src/index.html`, `src/styles.css` | Layout, import map for three, dark theme via CSS variables | Inline colors outside variables |
 
 ## Data flow
@@ -55,15 +56,16 @@ Also `pipeline`, `tab`, `view3d` ('lit' | 'map'), `previewSize`, `tool` (null | 
 
 ## File layout
 ```
-src/            index.html, styles.css, app.js, worker.js, viewer3d.js, engine.js, unity.js
+src/            index.html, styles.css, app.js, setup.js, i18n.js, worker.js, viewer3d.js, engine.js, unity.js
+src/common/     common base, copied as it is to several apps
 src/vendor/three/  three.module.js, three.core.js, LICENSE, addons/{loaders,controls,environments,libs,curves}/ (mirrors examples/jsm)
 src-tauri/      Cargo.toml, Cargo.lock, build.rs, tauri.conf.json, windows-app-manifest.xml, capabilities/, icons/, src/main.rs
-tests/          engine.test.mjs (procedural textures, no fixtures), unity.test.mjs
+tests/          engine.test.mjs (procedural textures, no fixtures), unity.test.mjs, common.test.mjs, i18n.test.mjs; ui/run.mjs (Playwright, fake Tauri)
 packaging/      README.txt (goes into the zip)
 docs/           progress, decisions, architecture, catalog, mistakes; screenshot.png (app screenshot);
                 images/before-after.gif (README showcase, D-020, D-021)
-LICENSE         MIT (D-019)
+LICENSE         MIT with the Commons Clause (D-023)
 README.md       public page for users: screenshot, features, how it works, building from source
-scripts/        cross-windows-gnu.toml (emergency local cross build, see HueGroups D-012)
+scripts/        cross-windows-gnu.toml (emergency local cross build, see HueGroups D-012), notices.mjs (licenses in the zip)
 .github/workflows/build-release.yml
 ```

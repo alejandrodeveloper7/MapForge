@@ -1,11 +1,18 @@
 # Progress
 
-_Last updated: 2026-12-25 · Version: 0.5.0 (released) · Status: finished_
+_Last updated: 2026-12-31 · Version: 0.6.0 · Status: finished_
 
 ## State
 **Finished** on 2026-12-23, after testing v0.5.0 on Windows with real Asset Store models
 and Unity: maps, model AO, metal brush and the Unity .meta / material export all work as intended. Every
 release (v0.1.0 to v0.5.0) is published by CI. Reopen only for new bugs, UX fixes or new features.
+
+## Done (v0.6.0)
+- Common base (`src/common/`): settings, English and Spanish, app color, notice of new versions, link for bugs and ideas (D-022).
+- The window can only load its own files and ask GitHub for versions (D-024).
+- MIT with the Commons Clause (D-023), licenses of the libraries in the zip, forms for issues.
+- UI scenarios in headless Chromium with a fake Tauri (`tests/ui/run.mjs`).
+- To check by hand on Windows: opening the download page, and an FBX model and a full export under the new content policy.
 
 ## Done after v0.5.0 (docs only)
 - The repo is public: README written for users (screenshot at the top, features, how it works, building from

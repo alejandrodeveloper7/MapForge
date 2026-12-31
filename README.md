@@ -10,6 +10,8 @@ It is made for 3D artists, modelers and indie developers who work with Asset Sto
 
 **Download:** get the latest `MapForge-<version>-portable-win64.zip` (about 2.6 MB) from [Releases](../../releases), unzip it and run `MapForge.exe`. There is nothing to install, and the app works offline.
 
+To update, close MapForge and put the new `MapForge.exe` in the place of the old one. Your settings are in the `MapForge_data` folder next to it, so leave that folder where it is.
+
 ## Highlights
 
 - **Unity materials, ready to use:** export writes every texture with its `.meta` import settings and a `.mat` material with all the maps linked, for URP Lit, Built-in Standard or HDRP Lit.
@@ -59,10 +61,15 @@ It is made for 3D artists, modelers and indie developers who work with Asset Sto
   - Exporting again over the same files keeps their GUIDs, so materials that use them stay linked.
   - Every material of the model is exported in one go.
 - **Presets:** save and load your settings as JSON.
+- **Interface:** English and Spanish, dark theme, and a color for the app of your choice.
+- **New versions:** a notice inside the app when there is one. It can be turned off.
+- **Private:** your files stay on your PC. The only connection asks GitHub, once a day at most, whether there is a new version.
 
 Keys: P picks a color, B paints, E erases, Esc stops the tool, Ctrl+Z undoes, Ctrl+O opens a texture and Ctrl+E exports.
 
 Requirements: Windows 10 or 11 with Microsoft Edge WebView2, which Windows 11 already includes. The .exe is not signed, so SmartScreen may warn the first time. Choose "More info" and then "Run anyway".
+
+Something does not work, or you have an idea? [Open an issue](../../issues/new/choose).
 
 ## How it works
 
@@ -79,8 +86,10 @@ Requirements: Windows 10 or 11 with Microsoft Edge WebView2, which Windows 11 al
 
 The frontend needs no build step. You can also try the interface in a browser by serving the `src` folder with any static server (for example `python -m http.server` inside `src`). In the browser, files are downloaded instead of written to a folder.
 
-To run the tests, use `npm test` with Node 22. There is nothing to install.
+To run the tests, use `npm test` with Node 22. There is nothing to install. `node tests/ui/run.mjs` checks the interface in headless Chromium. It needs [Playwright](https://playwright.dev) installed globally and `NODE_PATH` set to the output of `npm root -g`.
 
 ## License
 
-MapForge is released under the [MIT License](LICENSE). It includes [three.js](https://threejs.org), also under the MIT License (`src/vendor/three/LICENSE`).
+MapForge is source available under the [MIT License with the Commons Clause](LICENSE). You can use it for free, also at work, read the code and change it. You cannot sell MapForge, or a product or service whose value comes mostly from it.
+
+What you make with MapForge is yours: use the maps and materials it exports in commercial games with no conditions. It includes [three.js](https://threejs.org), under the MIT License (`src/vendor/three/LICENSE`). The licenses of every library inside the app are in `THIRD-PARTY-NOTICES.txt` in the download.
