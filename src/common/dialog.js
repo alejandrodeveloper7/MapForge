@@ -15,7 +15,7 @@ function dialog(title, body, buttons) {
 }
 
 /**
- * Buttons of the app that open them. `update` is hidden while there is no new version.
+ * Buttons of the app that open them. Without `settings`, the app shows base.settingsBody() in its own window. `update` is hidden while there is no new version.
  * → refresh(): call it in onChange, after changing the language. The check for versions starts here.
  */
 export function wireBase(base, { settings, update, failed = () => {} }) {
@@ -25,7 +25,7 @@ export function wireBase(base, { settings, update, failed = () => {} }) {
     update.hidden = !v;
     if (v) update.textContent = t('base.foundShort', v);
   };
-  settings.onclick = () => dialog(t('base.settings'), base.settingsBody({ onFound: refresh }), [[t('base.close'), null, true]]);
+  if (settings) settings.onclick = () => dialog(t('base.settings'), base.settingsBody({ onFound: refresh }), [[t('base.close'), null, true]]);
   update.onclick = () => {
     const v = base.found();
     if (v) dialog(t('base.found', v), base.updateBody(), [[t('base.later')], [t('base.skip'), () => { base.skip(v); refresh(); }], [t('base.download'), () => base.download().catch(() => failed(t('base.openFailed'))), true]]);
