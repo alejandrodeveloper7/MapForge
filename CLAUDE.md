@@ -19,7 +19,8 @@ Portable Windows 11 desktop app (Tauri 2 + vanilla JS + vendored three.js) that 
 
 ## Checks and releases
 - Run `npm test` (Node 22, no install) before every commit. CI runs it too.
-- UI changes: check them in a plain browser (the app runs without Tauri, see `IS_TAURI` in app.js).
+- UI changes: `NODE_PATH=$(npm root -g) node tests/ui/run.mjs [screenshot folder]` (needs Playwright installed globally;
+  `ONLY=<part of a name>` runs one scenario). A new flow adds a scenario. The app also runs in a plain browser (`IS_TAURI` in app.js).
 - Release: bump the version (see below) and merge to `main`. GitHub Actions builds on Windows and, when no
   release `vX.Y.Z` exists yet, creates the tag and publishes `MapForge-X.Y.Z-portable-win64.zip` (D-011).
   A merge without a version bump builds but publishes nothing. Never hand-build release zips.
@@ -35,7 +36,12 @@ Portable Windows 11 desktop app (Tauri 2 + vanilla JS + vendored three.js) that 
   native window setup. Keep commands small and generic.
 - No new runtime dependency without a decision entry. The only JS dependency is three.js, vendored in
   `src/vendor/three/` unmodified (D-002). Never load anything from a CDN.
-- UI text in English. Dark theme only; colors come from the CSS variables in `src/styles.css`.
+- Every text of the interface lives in `src/i18n.js`, in English and Spanish at the same time. Names of Unity's own options stay in English.
+- `src/common/` is the common base shared by several apps. Never edit it for MapForge only: read its `README.md` first.
+- The only address the app contacts is `api.github.com` (`csp` in `tauri.conf.json`). The import map of `index.html` is allowed
+  by its hash there: a test fails when they differ. `open_url` opens only pages of this repository.
+- The license is MIT with the Commons Clause: write "source available", never "open source".
+- Dark theme only; colors come from the CSS variables in `src/styles.css`.
 - Unity conventions: normal maps are OpenGL (green up); smoothness = 1 − roughness; mask channels in `OUTPUTS` / `packOutput`.
 - Bump the version in `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, the root package in `src-tauri/Cargo.lock`
-  and the `assemblyIdentity` in `src-tauri/windows-app-manifest.xml` together (CI fails if the first two differ).
+  and the `assemblyIdentity` in `src-tauri/windows-app-manifest.xml` together (CI fails if they differ).

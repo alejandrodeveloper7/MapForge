@@ -4,6 +4,8 @@ use std::io::Cursor;
 use tauri::ipc::{InvokeBody, Request, Response};
 use tauri::{WebviewUrl, WebviewWindowBuilder};
 
+const REPO: &str = "https://github.com/alejandrodeveloper7/MapForge";
+
 /// Decode an image file to raw RGBA. Response layout: [width u32 LE][height u32 LE][rgba...]
 #[tauri::command]
 fn load_image(path: String) -> Result<Response, String> {
@@ -58,6 +60,29 @@ fn write_text(path: String, text: String) -> Result<(), String> { std::fs::write
 #[tauri::command]
 fn file_exists(path: String) -> bool { std::path::Path::new(&path).exists() }
 
+/// Open a page of the repository of this app in the browser. Nothing else can be opened.
+#[tauri::command]
+fn open_url(url: String) -> Result<(), String> {
+    let page = url.strip_prefix(REPO).ok_or("address not allowed")?;
+    if !page.starts_with('/') || !page.bytes().all(|c| c.is_ascii_alphanumeric() || b"/-_.".contains(&c)) || page.contains("..") { return Err("address not allowed".into()); }
+    open_in_browser(&url)
+}
+
+#[cfg(windows)]
+fn open_in_browser(url: &str) -> Result<(), String> {
+    #[link(name = "shell32")]
+    extern "system" {
+        fn ShellExecuteW(hwnd: *mut std::ffi::c_void, verb: *const u16, file: *const u16, args: *const u16, dir: *const u16, show: i32) -> isize;
+    }
+    let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
+    let (verb, file) = (wide("open"), wide(url));
+    // SAFETY: both strings end in 0 and live until the call returns; the other pointers may be null.
+    let r = unsafe { ShellExecuteW(std::ptr::null_mut(), verb.as_ptr(), file.as_ptr(), std::ptr::null(), std::ptr::null(), 1) };
+    if r > 32 { Ok(()) } else { Err(format!("ShellExecute: {r}")) }
+}
+#[cfg(not(windows))]
+fn open_in_browser(_: &str) -> Result<(), String> { Err("only on Windows".into()) }
+
 fn percent_decode(s: &str) -> String {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());
@@ -86,7 +111,7 @@ fn portable_data_dir() -> Option<std::path::PathBuf> {
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![load_image, save_png, read_bytes, read_text, write_text, file_exists])
+        .invoke_handler(tauri::generate_handler![load_image, save_png, read_bytes, read_text, write_text, file_exists, open_url])
         .setup(|app| {
             let mut b = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("MapForge")

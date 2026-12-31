@@ -35,6 +35,14 @@ corners with straight edges, which showed as dark triangles on the crate and dia
 (the app was right to turn them into relief). Check a texture for artifacts before using it in a showcase;
 fake lighting with a full-frame gradient that needs no rotation.
 
+**M-009 · A content policy blocks the inline import map**
+With `script-src 'self'` the import map of `index.html` is blocked and three.js does not load. Its hash goes in the policy
+(D-024). Any edit of the map, even a space, changes the hash: `tests/common.test.mjs` compares both.
+
+**M-010 · The button rules of the app changed the color swatches**
+`button:hover` of `styles.css` painted over the swatches of the common settings. Rules of `common.css` for buttons need more
+weight than the ones of the app. Check hover and pressed states when the base is copied to another app.
+
 ## Inherited from HueGroups (same stack)
 - Build with MSVC on CI so `WebView2Loader.dll` is linked statically (HueGroups M-003).
 - FileDescription is only set by the rcedit step in CI; tauri-build ignores it (HueGroups M-005).

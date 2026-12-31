@@ -11,6 +11,16 @@ Requires Microsoft Edge WebView2 Runtime (already included in Windows 11 and upd
 Windows 10). If the app doesn't open, install it from:
 https://developer.microsoft.com/microsoft-edge/webview2/
 
+To update without losing your settings
+1. Close MapForge.
+2. Put the new MapForge.exe in the place of the old one.
+Your settings are in "MapForge_data", next to the exe: leave that folder where it is.
+
+Connections: once a day at most, MapForge asks GitHub whether there is a new version. It sends nothing about you or
+your files, and you can turn it off in Settings. There are no other connections.
+
+License: free to use, also at work. Selling MapForge is not allowed. See LICENSE.txt and THIRD-PARTY-NOTICES.txt.
+
 How to use
 - Open the base texture (PNG, JPG, TGA, BMP) and, optionally, the model (OBJ or FBX). You can also drop files
   on the window. The model's own materials and textures are ignored. Without a model the maps are previewed on a sphere, cube or plane.

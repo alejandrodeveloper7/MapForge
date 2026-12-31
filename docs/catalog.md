@@ -16,6 +16,15 @@ the same commit.
 
 Supported inputs: textures `png jpg jpeg tga bmp` (`TEX_EXTS` in app.js), models `obj fbx` (`MODEL_EXTS`).
 
+## Common base and texts
+| Name | What |
+|---|---|
+| `src/common/` | The same folder in several apps, see its `README.md`: `core.js` (versions, languages, contrast, settings; pure), `texts.js`, `base.js` (`createBase`), `dialog.js` (`wireBase`: both dialogs and the check), `common.css` |
+| `src/setup.js` | `REPO`, `base`, `t(key, ...args)`, `onBaseChange(fn)` |
+| `src/i18n.js` | `TEXTS`: every text in both languages. Sliders `<sec>.<key>`, sections `sec.<sec>`, tabs `map.<id>`, pipelines `pipe.<id>`, tools `tool.<id>` |
+| `scripts/notices.mjs` | Writes `THIRD-PARTY-NOTICES.txt` for the zip (Rust libraries, WebView2 loader, three.js, fflate). CI runs it |
+| `.github/ISSUE_TEMPLATE/` | Forms for bugs and ideas |
+
 ## Rust commands (`src-tauri/src/main.rs`)
 | Command | Signature | Notes |
 |---|---|---|
@@ -24,6 +33,7 @@ Supported inputs: textures `png jpg jpeg tga bmp` (`TEX_EXTS` in app.js), models
 | `read_bytes` | `(path) → binary file bytes` | FBX models |
 | `read_text` / `write_text` | `(path) → String` / `(path, text)` | OBJ files, presets |
 | `file_exists` | `(path) → bool` | Export skip-existing |
+| `open_url` | `(url)` | Only pages of this repository, in the browser |
 | helper `percent_decode` | `&str → String` | For the `x-path` header |
 | helper `portable_data_dir` | `→ Option<PathBuf>` | `MapForge_data/` beside exe if writable |
 
@@ -102,6 +112,7 @@ Internal `slot(id)` (lit + flat material and textures per slot), `syncSlot`, `us
 | `outputLines(list, name)` | Renders the output file list with Unity hints (sidebar and export dialog) |
 | `rawBody(w,h,data)` | `[w][h][bytes]` body for `save_png` |
 | `toast`, `status` | Messages |
+| `renderTexts` | Everything that shows a text; also after changing the language |
 
 ## UI patterns (styles.css)
 `.card`, `.section`, `.seg`, `.srow`, `.tools` + `.tool-hint` (tool buttons and their instructions), `.strokes`, `.mat` (list row with thumbnail), `.splitter`, `.spinner` (shown inside any element with `.loading`), `[hidden]` is `!important`.
