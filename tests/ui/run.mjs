@@ -62,7 +62,8 @@ const scenarios = {
   },
   async 'settings: language, color, new version'({ p, texture, until, shot }) {
     await texture(); await p.waitForSelector('#btnUpdate:not([hidden])');
-    await p.click('#btnSettings'); await p.click('.base-color[title=teal]'); await shot('settings');
+    await p.click('#btnSettings'); await p.click('.base-color[title=teal]'); const plain = await p.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    await p.click('[data-kind=back] [title=plum]'); assert.notEqual(await p.evaluate(() => getComputedStyle(document.body).backgroundColor), plain, 'the background follows its color'); await shot('settings');
     await p.selectOption('.base select', 'es'); await p.keyboard.press('Escape');
     assert.equal(await p.textContent('#btnTexture'), 'Abrir textura'); assert.equal(await p.textContent('.sec-head span'), 'Altura'); assert.equal(await p.textContent('#texName'), 'Plate_Albedo.png');
     await p.click('[data-tool=pick]'); await shot('spanish'); await p.click('#btnExport'); await shot('export-es'); await p.click('#exCancel');

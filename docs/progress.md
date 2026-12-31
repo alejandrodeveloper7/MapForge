@@ -1,11 +1,14 @@
 # Progress
 
-_Last updated: 2026-12-31 · Version: 0.6.0 · Status: finished_
+_Last updated: 2026-12-31 · Version: 0.7.0 · Status: finished_
 
 ## State
 **Finished** on 2026-12-23, after testing v0.5.0 on Windows with real Asset Store models
 and Unity: maps, model AO, metal brush and the Unity .meta / material export all work as intended. Every
 release (v0.1.0 to v0.5.0) is published by CI. Reopen only for new bugs, UX fixes or new features.
+
+## Done (v0.7.0)
+- Background color, besides the accent: six dark backgrounds from the common base (D-025).
 
 ## Done (v0.6.0)
 - Common base (`src/common/`): settings, English and Spanish, app color, notice of new versions, link for bugs and ideas (D-022).

@@ -19,8 +19,8 @@ Supported inputs: textures `png jpg jpeg tga bmp` (`TEX_EXTS` in app.js), models
 ## Common base and texts
 | Name | What |
 |---|---|
-| `src/common/` | The same folder in several apps, see its `README.md`: `core.js` (versions, languages, contrast, settings; pure), `texts.js`, `base.js` (`createBase`), `dialog.js` (`wireBase`: both dialogs and the check), `common.css` |
-| `src/setup.js` | `REPO`, `base`, `t(key, ...args)`, `onBaseChange(fn)` |
+| `src/common/` | The same folder in several apps, see its `README.md`: `core.js` (versions, languages, contrast, `tint`, settings; pure), `texts.js`, `base.js` (`createBase`), `dialog.js` (`wireBase`: both dialogs and the check), `common.css` |
+| `src/setup.js` | `GREYS` (variables that follow the background color), `REPO`, `base`, `t(key, ...args)`, `onBaseChange(fn)` |
 | `src/i18n.js` | `TEXTS`: every text in both languages. Sliders `<sec>.<key>`, sections `sec.<sec>`, tabs `map.<id>`, pipelines `pipe.<id>`, tools `tool.<id>` |
 | `scripts/notices.mjs` | Writes `THIRD-PARTY-NOTICES.txt` for the zip (Rust libraries, WebView2 loader, three.js, fflate). CI runs it |
 | `.github/ISSUE_TEMPLATE/` | Forms for bugs and ideas |
