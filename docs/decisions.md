@@ -149,3 +149,9 @@ was replaced because it allows reselling the app. What the app exports has no co
 **D-024 · 2026-12-31 · Content policy with the hash of the import map**
 The window had no limits (`csp: null`). Now it loads only its own files and can only contact `api.github.com`. The import map that
 three.js needs is an inline script, so it is allowed by its hash instead of allowing every inline script.
+
+**D-025 · 2026-12-31 · The background takes the hue of a color, never its light**
+The person chooses among six backgrounds, besides the original colors. Only their hue is used: every grey keeps its place between dark
+and light and gets a bit more light, so the hue is seen and the text stays readable. The greys are variables of `:root`, listed in
+`GREYS` (`setup.js`). A free color was rejected: a light or strong one would leave text that cannot be read.
+The area behind the 3D and 2D views (`--view-bg`) never changes: a tinted surround misleads when judging the colors of a texture.

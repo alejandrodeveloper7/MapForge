@@ -23,7 +23,7 @@ MapForge.exe (Rust, Tauri 2)           WebView2 window (src/)
 | Worker | `src/worker.js` | Runs the engine off the UI thread: preview generator + export at full size | Hold logic beyond message plumbing |
 | 3D viewer | `src/viewer3d.js` | three.js scene, textures, OBJ / FBX, camera, light, UV picking | Know about app state or compute maps |
 | App / UI | `src/app.js` | State `S`, sliders, tabs, 2D view, picking, loading, export, presets | Re-implement engine or viewer code |
-| Common base | `src/common/`, `src/setup.js`, `src/i18n.js` | Settings, languages, color, new versions | Know about maps; be edited for one app |
+| Common base | `src/common/`, `src/setup.js`, `src/i18n.js` | Settings, languages, colors, new versions | Know about maps; be edited for one app |
 | Markup / style | `src/index.html`, `src/styles.css` | Layout, import map for three, dark theme via CSS variables | Inline colors outside variables |
 
 ## Data flow

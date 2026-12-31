@@ -61,7 +61,7 @@ To update, close MapForge and put the new `MapForge.exe` in the place of the old
   - Exporting again over the same files keeps their GUIDs, so materials that use them stay linked.
   - Every material of the model is exported in one go.
 - **Presets:** save and load your settings as JSON.
-- **Interface:** English and Spanish, dark theme, and a color for the app of your choice.
+- **Interface:** English and Spanish, dark theme, and the background and accent colors of your choice.
 - **New versions:** a notice inside the app when there is one. It can be turned off.
 - **Private:** your files stay on your PC. The only connection asks GitHub, once a day at most, whether there is a new version.
 
